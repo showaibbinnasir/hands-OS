@@ -1,0 +1,29 @@
+run 7500
+tap 215 95
+run 1200
+tap 130 427
+run 520
+shot m1
+run 140
+shot m2
+tap 589 362
+run 300
+drag 480 270 640 270 200
+run 1500
+shot m3
+run 170
+shot m4
+drag 400 5 400 250 250
+run 900
+shot m5
+tap 726 264
+run 260
+shot m6
+drag 400 460 400 100 200
+run 900
+tap 432 362
+run 600
+shot m7
+drag 200 262 80 262 120
+run 200
+shot m8

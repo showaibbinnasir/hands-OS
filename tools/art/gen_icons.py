@@ -4,8 +4,8 @@ import numpy as np
 R='node_modules/@phosphor-icons/web/src/'
 css=open(R+'fill/style.css').read()
 code={m[0]:int(m[1],16) for m in re.findall(r'\.ph-fill\.ph-([a-z0-9-]+):before \{\s*content: "\\([0-9a-f]+)"',css)}
-fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west'''.split()
-bold='caret-left caret-right caret-down caret-up check x plus arrow-elbow-down-left keyboard magnifying-glass arrow-left arrow-right'.split()
+fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west play pause skip-back skip-forward shuffle repeat repeat-once playlist speaker-low speaker-x vinyl-record music-note memory'''.split()
+bold='caret-left caret-right caret-down caret-up check x plus arrow-elbow-down-left keyboard magnifying-glass arrow-left arrow-right waveform'.split()
 miss=[n for n in fill+bold if n not in code]; print('missing',miss)
 fill=[n for n in fill if n in code]; bold=[n for n in bold if n in code and n not in fill]
 O='../../main/'

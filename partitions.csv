@@ -4,4 +4,4 @@ otadata,  data, ota,     0x49000,  0x2000
 phy_init, data, phy,     0x4b000,  0x1000
 ota_0,    app,  ota_0,   0x50000,  0xA00000
 ota_1,    app,  ota_1,   0xA50000, 0xA00000
-storage,  data, spiffs,  0x1450000,0xB00000
+storage,  data, fat,     0x1450000,0xB00000

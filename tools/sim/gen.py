@@ -1,5 +1,5 @@
 import glob
-s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+['sim.c']
+s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+sorted(glob.glob('../../main/media/*.c'))+['sim.c','sim_music.c']
 o=open('build.ninja','w')
 o.write('''inc = -I../../main/fast -DLV_CONF_INCLUDE_SIMPLE -I. -I../../lvgl
 rule cc

@@ -32,7 +32,7 @@ static void art_task(void *a)
     ESP_LOGI(TAG, "artwork ready in %d ms", (int)((esp_timer_get_time() - t) / 1000));
     ui_loading_done();
     for (int i = 0; i < 5; i++) { vTaskDelay(pdMS_TO_TICKS(3000)); stats(); }
-    ESP_LOGI(TAG, "free memory: %d KB fast, %d KB main", (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+    ESP_LOGI(TAG, "free memory: %d KB fast (lowest %d), %d KB main", (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
     esp_ota_mark_app_valid_cancel_rollback();      // it started and stayed up: keep this version
     for (;;) { stats(); vTaskDelay(pdMS_TO_TICKS(3000)); }
 }
@@ -63,5 +63,6 @@ void app_main(void)
     xTaskCreatePinnedToCore(art_task, "art", 8192, NULL, 2, NULL, 0);
     wifi_begin();
     bt_begin();
+    music_begin();
     ESP_LOGI(TAG, OS_NAME " " OS_VERSION " running");
 }

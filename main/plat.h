@@ -5,13 +5,14 @@
 #include <time.h>
 
 #define OS_NAME    "hands OS"
-#define OS_VERSION "1.1.0"           // the only place the version is written; the build reads it from here
+#define OS_VERSION "1.2.1"           // the only place the version is written; the build reads it from here
 // The newest release always answers at this address
 #define OS_UPDATE_URL "https://github.com/showaibbinnasir/hands-OS/releases/latest/download/update.json"
 
 enum { MODE_DAY, MODE_NIGHT, MODE_AUTO };
 typedef struct {
     uint8_t ver, brightness, mode, text_size, contrast, bold, reduce_motion, h24, flip, timeout, accent, wifi_on, bt_on;
+    uint8_t volume, shuffle, repeat;      // new settings go at the end, so saved ones survive an update
 } cfg_t;
 extern cfg_t cfg;
 void plat_cfg_save(void);               // cheap to call often: writes are delayed and merged

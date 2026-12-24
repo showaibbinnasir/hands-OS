@@ -13,3 +13,6 @@ tools/sim/sim
 tools/sim/build.ninja
 tools/sim/.ninja*
 __pycache__/
+# Songs are yours, not part of the project
+/music/
+*.mp3

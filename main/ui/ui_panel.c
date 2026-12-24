@@ -3,9 +3,12 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#define PH 252
+#define PH0 252                            // height without and with the music card
+#define PH1 414
+static int PH = PH0;
+static lv_obj_t *mcard;
 static lv_obj_t *scrim, *panel, *bar, *b_time, *b_date, *b_icons, *grab, *p_time, *p_date, *q[4], *q_ic[4], *q_t[4], *q_s[4], *sl, *sl_ic, *sl_v;
-static int py = -PH;                       // panel top: -PH closed, 0 open
+static int py = -PH0;                      // panel top: -PH closed, 0 open
 static const char *DN[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, *DL[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 static const char *MN[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 static const char *ML[] = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
@@ -25,6 +28,15 @@ static void go(bool open)
 {
     lv_anim_delete(&py, a_put);
     anim(&py, a_put, py, open ? 0 : -PH, open ? 420 : 320, 0, NULL);
+}
+bool panel_open(void) { return py > -PH; }
+static void fit(void)                      // only while it is out of sight
+{
+    int h = mus_has() ? PH1 : PH0;
+    if (h == PH || py > -PH) return;
+    PH = h; py = -PH;
+    lv_obj_set_height(panel, PH - 6); lv_obj_set_y(panel, py);
+    lv_obj_set_flag(mcard, LV_OBJ_FLAG_HIDDEN, h == PH0);
 }
 void panel_close(void) { if (py > -PH) go(false); }
 static void drag(lv_event_t *e)
@@ -90,6 +102,7 @@ void panel_tick(void)
 {
     static wifi_info_t w; static bt_info_t b;
     static int n; static char last[64];
+    fit();
     struct tm t; char s[48], d[64] = "", ic[64];
     if (n++ % 2) return;
     plat_wifi_get(&w); plat_bt_get(&b);
@@ -98,7 +111,7 @@ void panel_tick(void)
     set_text(b_time, s); set_text(b_date, d);
     int nc = 0;
     for (int i = 0; i < b.n; i++) nc += b.dev[i].connected;
-    snprintf(ic, sizeof ic, "%s%s%s", b.state == NET_ON ? (nc ? IC_BLUETOOTH_CONNECTED : IC_BLUETOOTH) : "",
+    snprintf(ic, sizeof ic, "%s%s%s%s", mus_playing() ? IC_WAVEFORM : "", b.state == NET_ON ? (nc ? IC_BLUETOOTH_CONNECTED : IC_BLUETOOTH) : "",
              w.state == NET_CONNECTED ? wifi_icon(w.rssi) : w.state == NET_CONNECTING ? IC_WIFI_LOW : IC_WIFI_SLASH, IC_LIGHTNING);
     if (strcmp(last, ic)) { strcpy(last, ic); lv_label_set_text(b_icons, ic); lv_obj_align(b_icons, LV_ALIGN_RIGHT_MID, -20, 0); }
     lv_obj_align_to(b_date, b_time, LV_ALIGN_OUT_RIGHT_MID, 12, 0);
@@ -114,15 +127,21 @@ void panel_tick(void)
     if (!lv_obj_has_state(sl, LV_STATE_PRESSED) && lv_slider_get_value(sl) != cfg.brightness) { lv_slider_set_value(sl, cfg.brightness, LV_ANIM_OFF); }
     snprintf(s, sizeof s, "%d%%", cfg.brightness); set_text(sl_v, s);
 }
+void bar_style(void)
+{
+    if (!bar) return;
+    bool light = T.night || page_dark();
+    uint32_t w = light ? 0xFFFFFF : 0x111828;
+    lv_obj_set_style_text_color(b_time, COL(w), 0); lv_obj_set_style_text_color(b_icons, COL(w), 0);
+    lv_obj_set_style_text_color(b_date, COL(cfg.contrast == 2 ? w : light ? 0xB9C3D8 : 0x465066), 0);
+}
 void panel_restyle(void)
 {
     bg(panel, T.panel, 26);
     lv_obj_set_style_bg_color(grab, COL(T.text2), 0);
     lv_obj_set_style_text_color(p_time, COL(T.text), 0); lv_obj_set_style_text_color(p_date, COL(T.text2), 0);
     lv_obj_set_style_text_font(p_date, fnt(F_BODY, false), 0);
-    uint32_t w = T.night ? 0xFFFFFF : 0x111828;
-    lv_obj_set_style_text_color(b_time, COL(w), 0); lv_obj_set_style_text_color(b_icons, COL(w), 0);
-    lv_obj_set_style_text_color(b_date, COL(cfg.contrast == 2 ? w : T.night ? 0xB9C3D8 : 0x465066), 0);
+    bar_style();
     for (int i = 0; i < 4; i++) { lv_obj_set_style_text_font(q_t[i], fnt(LV_MIN(F_BODY, F_BODY + 2 - cfg.text_size), true), 0); }
     lv_obj_set_style_bg_color(sl, COL(T.night ? 0x222A3E : 0xDCE2EC), LV_PART_MAIN);
     lv_obj_set_style_bg_color(sl, COL(T.night ? 0xF2F5FB : T.accent), LV_PART_INDICATOR);
@@ -137,6 +156,7 @@ void bar_show(bool on)
 void panel_create(void)
 {
     lv_obj_t *top = lv_layer_top();
+    lv_obj_remove_flag(top, LV_OBJ_FLAG_SCROLLABLE); lv_obj_remove_flag(lv_layer_sys(), LV_OBJ_FLAG_SCROLLABLE);     // or a swipe drags hidden things into view
     bar = box(top, 0, 0, SW, BAR_H);
     hook(bar, (void *)1);
     lv_obj_set_ext_click_area(bar, 2);
@@ -173,6 +193,8 @@ void panel_create(void)
     sl_ic = txt(sl, IC_SUN, &ic24, 0); lv_obj_align(sl_ic, LV_ALIGN_LEFT_MID, 14, 0);
     sl_v = txt(sl, "", fnt(F_BODY, true), 0); lv_obj_align(sl_v, LV_ALIGN_RIGHT_MID, -18, 0);
     lv_slider_set_value(sl, cfg.brightness, LV_ANIM_OFF);
+    mcard = mus_card(panel, 22, 226, SW - 24 - 44);
+    lv_obj_add_flag(mcard, LV_OBJ_FLAG_HIDDEN);
     grab = box(panel, 0, 0, 56, 5); bg(grab, 0, 3); lv_obj_align(grab, LV_ALIGN_BOTTOM_MID, 0, -12);
     panel_restyle();
 }

@@ -62,15 +62,23 @@ void home_create(void); void home_restyle(void); void home_enter(void); void hom
 void home_art_theme(void);
 void panel_create(void); void panel_restyle(void); void panel_tick(void); void bar_show(bool on); void panel_close(void);
 
-typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); } page_t;
-extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION;
+typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full; } page_t;     // full: dark, edge to edge, draws its own content
+extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS;
 void page_open(const page_t *pg);       // from home: grows out of the tile; deeper: slides in
 void page_deep(const page_t *const *chain, int n);
 void page_back(void);
 void page_rebuild(void);
 bool page_any(void);
+bool page_top(const page_t *pg);        // is this page the one in front?
+bool page_dark(void);
+extern bool page_entering;             // the page is being opened, not rebuilt
 void pages_restyle(void);
 void pages_tick(void);
+
+/* music */
+void mus_init(void); bool mus_has(void); bool mus_playing(void); void mus_line(char *b, size_t n);
+lv_obj_t *mus_card(lv_obj_t *p, int x, int y, int w);
+bool panel_open(void); void bar_style(void); bool ui_asleep(void);
 
 /* art */
 extern lv_image_dsc_t art_img[2][NAPP], art_boot;

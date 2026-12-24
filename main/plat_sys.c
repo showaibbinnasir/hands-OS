@@ -59,8 +59,8 @@ void plat_begin(void)
     const esp_timer_create_args_t p = { .callback = upd_poll, .name = "upd" };
     static esp_timer_handle_t pt;
     esp_timer_create(&p, &pt); esp_timer_start_periodic(pt, 30000000);
-    cfg_t c;
-    if (nv_get("cfg", &c, sizeof c) && c.ver == cfg.ver) cfg = c;
+    cfg_t c = cfg; size_t l = sizeof c; nvs_handle_t h;      // an older version may have saved fewer settings: the rest keep their defaults
+    if (!nvs_open("os", NVS_READONLY, &h)) { if (nvs_get_blob(h, "cfg", &c, &l) == ESP_OK && c.ver == cfg.ver) cfg = c; nvs_close(h); }
     if (cfg.brightness < 5) cfg.brightness = 5;
     setenv("TZ", CONFIG_OS_TIMEZONE, 1); tzset();
 }
@@ -147,7 +147,7 @@ static void check_task(void *a)
         ok = e == ESP_OK && st == 200 && field(b, "version", v, sizeof v) && field(b, "url", u_url, sizeof u_url) && !strncmp(u_url, "https://", 8);
         if (ok) field(b, "notes", notes, sizeof notes);
         ESP_LOGI(TAG, "update check: %s, status %d, newest %s, fast memory %d KB (lowest %d)", esp_err_to_name(e), st, ok ? v : "?",
-            (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
+            (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024);
         esp_http_client_cleanup(c);
     }
     free(b);
@@ -200,7 +200,7 @@ static void ota_task(void *a)
         else { esp_https_ota_abort(o); if (e == ESP_OK) e = ESP_FAIL; }
     }
 end:
-    ESP_LOGI(TAG, "update: %s, fast memory %d KB (lowest %d)", esp_err_to_name(e), (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
+    ESP_LOGI(TAG, "update: %s, fast memory %d KB (lowest %d)", esp_err_to_name(e), (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024);
     if (e == ESP_OK) u_set(UPD_READY, 100, NULL);
     else u_set(UPD_ERROR, 0, "The download didn't finish. Nothing was changed.");
     vTaskDelete(NULL);

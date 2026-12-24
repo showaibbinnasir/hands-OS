@@ -29,6 +29,7 @@ static void world(void){
 static void flush(lv_display_t*d,const lv_area_t*a,uint8_t*p){int w=lv_area_get_width(a);uint16_t*s=(uint16_t*)p;for(int y=a->y1;y<=a->y2;y++){memcpy(fb+y*800+a->x1,s,w*2);s+=w;}px_frame+=lv_area_get_size(a);lv_display_flush_ready(d);}
 static void rd(lv_indev_t*i,lv_indev_data_t*d){d->point.x=tx;d->point.y=ty;d->state=td?LV_INDEV_STATE_PRESSED:LV_INDEV_STATE_RELEASED;}
 static uint32_t tick(void){return now;}
+uint32_t sim_now(void){return now;}
 static void run(int ms){for(int t=0;t<ms;t+=16){now+=16;world();px_frame=0;lv_timer_handler();if(px_frame>px_max)px_max=px_frame;}}
 static void shot(const char*n){char f[200];snprintf(f,200,"out/%s.ppm",n);FILE*o=fopen(f,"wb");fprintf(o,"P6 800 480 255\n");for(int i=0;i<800*480;i++){uint16_t c=fb[i];uint8_t b[3]={(c>>11)*255/31,((c>>5)&63)*255/63,(c&31)*255/31};fwrite(b,1,3,o);}fclose(o);}
 static void tapat(int x,int y){tx=x;ty=y;td=1;run(64);td=0;run(48);}
@@ -36,7 +37,7 @@ static void dragto(int x0,int y0,int x1,int y1,int ms,int rel){tx=x0;ty=y0;td=1;
 int main(int c,char**v){
  lv_init();lv_tick_set_cb(tick);lv_display_t*d=lv_display_create(800,480);static uint8_t b[800*50*2]__attribute__((aligned(64)));lv_display_set_buffers(d,b,NULL,sizeof b,LV_DISPLAY_RENDER_MODE_PARTIAL);lv_display_set_flush_cb(d,flush);
  lv_indev_t*i=lv_indev_create();lv_indev_set_type(i,LV_INDEV_TYPE_POINTER);lv_indev_set_read_cb(i,rd);
- art_load_boot();ui_init();art_load_all();ui_loading_done();
+ extern void sim_music(void);sim_music();art_load_boot();ui_init();art_load_all();ui_loading_done();
  char s[4096];FILE*f=fopen(c>1?v[1]:"script.txt","r");
  while(fgets(s,sizeof s,f)){char op[20],a[64];int p[5]={0};
   if(s[0]=='#'||s[0]=='\n')continue; sscanf(s,"%19s",op);

@@ -4,7 +4,7 @@
 #include <math.h>
 
 theme_t T;
-cfg_t cfg = { .ver = 2, .brightness = 80, .mode = MODE_NIGHT, .text_size = 1, .contrast = 1, .h24 = 1, .timeout = 0, .wifi_on = 1, .bt_on = 1 };
+cfg_t cfg = { .ver = 2, .brightness = 80, .mode = MODE_NIGHT, .text_size = 1, .contrast = 1, .h24 = 1, .timeout = 0, .wifi_on = 1, .bt_on = 1, .volume = 60, .repeat = 1 };
 lv_obj_t *g_home, *g_pages, *g_over;
 
 /* ------------------------------------------------------------------ fonts */
@@ -211,6 +211,7 @@ lv_obj_t *dialog(const char *icon, uint32_t color, const char *title, const char
 /* -------------------------------------------------------- sleep and events */
 static lv_obj_t *s_sleep;
 static void wake(lv_event_t *e) { (void)e; lv_obj_delete_async(s_sleep); s_sleep = NULL; plat_brightness(cfg.brightness); }
+bool ui_asleep(void) { return s_sleep != NULL; }
 static void tick(lv_timer_t *t)
 {
     (void)t;
@@ -256,6 +257,7 @@ void ui_init(void)
     g_over = box(s, 0, 0, SW, SH);
     home_create();
     panel_create();
+    mus_init();
     bar_show(false);
     lv_obj_add_flag(g_home, LV_OBJ_FLAG_HIDDEN);
     boot_start();

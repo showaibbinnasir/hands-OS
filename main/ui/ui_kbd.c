@@ -103,6 +103,7 @@ static void build(void)
     pop_l = txt(pop, "", fnt(F_HEAD, true), 0); lv_obj_center(pop_l);
     lv_obj_add_flag(pop, LV_OBJ_FLAG_HIDDEN);
 }
+static void tucked(lv_anim_t *a) { (void)a; if (!target) lv_obj_add_flag(wrap, LV_OBJ_FLAG_HIDDEN); }       // only ever visible while a field is being edited
 bool kbd_is_open(void) { return target != NULL; }
 void kbd_open(lv_obj_t *ta, const char *enter, lv_event_cb_t cb)
 {
@@ -116,6 +117,7 @@ void kbd_open(lv_obj_t *ta, const char *enter, lv_event_cb_t cb)
     lv_obj_set_style_text_font(mx, fnt(LV_MIN(F_SUB, F_SUB + 2 - cfg.text_size), false), LV_PART_ITEMS);
     bg(pop, T.night ? 0x4A5672 : 0xFFFFFF, 14); lv_obj_set_style_border_color(pop, COL(T.line), 0); lv_obj_set_style_text_color(pop_l, COL(T.text), 0);
     layer = 0; shift = 0; apply();
+    lv_obj_remove_flag(wrap, LV_OBJ_FLAG_HIDDEN);
     if (!was) { lv_anim_delete(wrap, a_y); anim(wrap, a_y, lv_obj_get_style_y(wrap, 0), SH - KH, 380, 0, NULL); }
     lv_obj_move_foreground(wrap);
 }
@@ -126,9 +128,9 @@ void kbd_close(void)
     target = NULL; enter_cb = NULL;
     bubble(false);
     lv_anim_delete(wrap, a_y);
-    anim(wrap, a_y, lv_obj_get_style_y(wrap, 0), SH, 280, 0, NULL);
+    anim(wrap, a_y, lv_obj_get_style_y(wrap, 0), SH, 280, 0, tucked);
 }
-static void ta_gone(lv_event_t *e) { if (target == lv_event_get_target_obj(e)) { target = NULL; enter_cb = NULL; if (wrap) { lv_anim_delete(wrap, a_y); anim(wrap, a_y, lv_obj_get_style_y(wrap, 0), SH, 280, 0, NULL); lv_obj_add_flag(pop, LV_OBJ_FLAG_HIDDEN); } } }
+static void ta_gone(lv_event_t *e) { if (target == lv_event_get_target_obj(e)) { target = NULL; enter_cb = NULL; if (wrap) { lv_anim_delete(wrap, a_y); anim(wrap, a_y, lv_obj_get_style_y(wrap, 0), SH, 280, 0, tucked); lv_obj_add_flag(pop, LV_OBJ_FLAG_HIDDEN); } } }
 static void eye(lv_event_t *e)
 {
     lv_obj_t *ta = lv_event_get_user_data(e), *l = lv_obj_get_child(lv_event_get_current_target_obj(e), 0);

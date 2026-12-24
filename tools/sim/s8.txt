@@ -1,0 +1,21 @@
+run 7500
+tap 420 380
+run 1200
+tap 400 130
+run 2500
+tap 300 330
+run 900
+tap 150 80
+run 900
+tap 30 65
+run 700
+tap 30 65
+run 700
+tap 30 65
+run 900
+drag 400 5 400 250 250
+run 900
+drag 400 400 400 150 300
+shot kb1
+run 1000
+shot kb2

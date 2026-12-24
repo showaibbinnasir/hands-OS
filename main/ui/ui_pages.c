@@ -10,17 +10,24 @@ typedef struct { const page_t *pg; lv_obj_t *root, *body; bool stale; } ent_t;
 static ent_t st[6];
 static int top;
 static bool busy;
+bool page_entering;
 static lv_obj_t *veil;
-static struct { lv_area_t r; uint32_t c; } from;
+static struct { lv_area_t r; uint32_t c, to; } from;
 
 bool page_any(void) { return top > 0; }
+bool page_top(const page_t *pg) { return top > 0 && !busy && st[top - 1].pg == pg; }
+bool page_dark(void) { return top > 0 && st[top - 1].pg->full; }
+#define FULL_BG 0x07090F
 static void back_cb(lv_event_t *e) { (void)e; page_back(); }
 static void fill(ent_t *p, bool animate)
 {
     const char *prev = p > st ? p[-1].pg->title : "Home";
     int y = p->body ? lv_obj_get_scroll_y(p->body) : 0;
     lv_obj_clean(p->root);
-    lv_obj_set_style_bg_color(p->root, COL(T.bg), 0);
+    bool full = p->pg->full;
+    lv_obj_set_style_bg_color(p->root, COL(full ? FULL_BG : T.bg), 0);
+    if (full) { page_entering = animate; p->pg->build(box(p->root, 0, 0, SW, SH)); page_entering = false; p->body = NULL; }
+    else {
     lv_obj_t *b = p->body = box(p->root, 0, 94, SW, SH - 94);
     lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
@@ -31,19 +38,22 @@ static void fill(ent_t *p, bool animate)
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_top(b, 4, 0); lv_obj_set_style_pad_bottom(b, 28, 0); lv_obj_set_style_pad_row(b, 8, 0);
-    lv_obj_t *h = box(p->root, 0, BAR_H, SW, 56);
-    bg(h, T.bg, 0);
-    lv_obj_t *t = txt(h, p->pg->title, fnt(F_SUB, true), T.text); lv_obj_center(t);
+    }
+    lv_obj_t *h = box(p->root, 0, BAR_H, full ? 300 : SW, 56), *b = p->body;
+    if (!full) { bg(h, T.bg, 0); lv_obj_t *t = txt(h, p->pg->title, fnt(F_SUB, true), T.text); lv_obj_center(t); }
+    uint32_t fg = full ? 0xFFFFFF : T.accent;
     lv_obj_t *k = box(h, 8, 3, LV_SIZE_CONTENT, 50);
     lv_obj_set_style_pad_hor(k, 10, 0); lv_obj_set_style_radius(k, 14, 0);
-    lv_obj_set_style_bg_color(k, COL(T.row_press), LV_STATE_PRESSED); lv_obj_set_style_bg_opa(k, 255, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k, COL(full ? 0xFFFFFF : T.row_press), LV_STATE_PRESSED); lv_obj_set_style_bg_opa(k, full ? 50 : 255, LV_STATE_PRESSED);
     lv_obj_set_flex_flow(k, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(k, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(k, 4, 0);
-    txt(k, IC_CARET_LEFT, &ic24, T.accent); txt(k, prev, fnt(F_BODY, false), T.accent);
+    txt(k, IC_CARET_LEFT, &ic24, fg); txt(k, prev, fnt(F_BODY, false), fg);
     tap(k, back_cb, NULL);
     lv_obj_set_ext_click_area(k, 8);
-    p->pg->build(b);
     p->stale = false;
+    bar_style();
+    if (full) return;
+    p->pg->build(b);
     if (y) { lv_obj_update_layout(b); lv_obj_scroll_to_y(b, y, LV_ANIM_OFF); }
     if (animate) for (uint32_t i = 0; i < lv_obj_get_child_count(b) && i < 9; i++) enter_up(lv_obj_get_child(b, i), i);
 }
@@ -64,7 +74,7 @@ static void a_grow(void *o, int32_t v)       // 0 = tile, 1000 = full screen
     lv_obj_set_pos(o, r->x1 - r->x1 * v / 1000, r->y1 - r->y1 * v / 1000);
     lv_obj_set_size(o, w + (SW - w) * v / 1000, h + (SH - h) * v / 1000);
     lv_obj_set_style_radius(o, 24 - 24 * v / 1000, 0);
-    lv_obj_set_style_bg_color(o, lv_color_mix(COL(T.bg), COL(from.c), LV_MIN(255, v * 255 / 800)), 0);
+    lv_obj_set_style_bg_color(o, lv_color_mix(COL(from.to), COL(from.c), LV_MIN(255, v * 255 / 800)), 0);
 }
 static const page_t *const *want; static int nwant;
 static const page_t *one[1];
@@ -78,6 +88,7 @@ static void grown(lv_anim_t *a)
 static void from_home(void)
 {
     busy = true;
+    from.to = want[nwant - 1]->full ? FULL_BG : T.bg;
     home_tile_rect(&from.r, &from.c);
     veil = box(g_over, 0, 0, 10, 10);
     lv_obj_add_flag(veil, LV_OBJ_FLAG_CLICKABLE);
@@ -106,6 +117,7 @@ void page_back(void)
     busy = true;
     ent_t *p = &st[--top];
     if (p->pg->closed) p->pg->closed();
+    bool was_full = p->pg->full;
     if (top) {
         ent_t *q = &st[top - 1];
         lv_obj_remove_flag(q->root, LV_OBJ_FLAG_HIDDEN);
@@ -120,7 +132,9 @@ void page_back(void)
     home_tile_rect(&from.r, &from.c);
     veil = box(g_over, 0, 0, SW, SH);
     lv_obj_add_flag(veil, LV_OBJ_FLAG_CLICKABLE);
-    bg(veil, T.bg, 0);
+    from.to = was_full ? FULL_BG : T.bg;
+    bar_style();
+    bg(veil, from.to, 0);
     anim(veil, a_grow, 1000, 0, 380, 0, shrunk);
 }
 void page_rebuild(void) { if (top) fill(&st[top - 1], false); }
@@ -560,8 +574,8 @@ static void b_version(lv_obj_t *b)
     value(row(g, NULL, 0, "Running for", NULL, NULL, NULL), m, false);
 }
 
-const page_t PG_SETTINGS = { "Settings", b_settings, NULL, NULL }, PG_NETWORK = { "Network", b_network, NULL, NULL }, PG_WIFI = { "Wi-Fi", b_wifi, t_wifi, NULL },
-    PG_BT = { "Bluetooth", b_bt, t_bt, NULL }, PG_DISPLAY = { "Display", b_display, NULL, NULL }, PG_VERSION = { "Version", b_version, t_version, NULL };
+const page_t PG_SETTINGS = { "Settings", b_settings, NULL, NULL, false }, PG_NETWORK = { "Network", b_network, NULL, NULL, false }, PG_WIFI = { "Wi-Fi", b_wifi, t_wifi, NULL, false },
+    PG_BT = { "Bluetooth", b_bt, t_bt, NULL, false }, PG_DISPLAY = { "Display", b_display, NULL, NULL, false }, PG_VERSION = { "Version", b_version, t_version, NULL, false };
 
 /* ================================================================= sheets */
 static lv_obj_t *sh, *sh_name, *sh_pass, *sh_go, *sh_no, *sh_spin;

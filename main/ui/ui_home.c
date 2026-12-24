@@ -11,7 +11,7 @@
 
 static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Settings", "Network, display and system", 0x3F6BFF, 0x1B2F9E },
-    { "Music", "Coming in a later version", 0xF0508E, 0x7A2BC4 },
+    { "Music", "Plays MP3 files", 0xF0508E, 0x7A2BC4 },
     { "Photos", "Coming in a later version", 0x2FCFB0, 0x0D6E7A },
     { "Weather", "Coming in a later version", 0xFFA85C, 0xC4553F },
     { "Games", "Coming in a later version", 0xF2505A, 0x7E1F6E },
@@ -64,6 +64,7 @@ static void card_vals(void)
     upd_info_t u; plat_upd_get(&u);
     lv_label_set_text(val[2], u.state == UPD_AVAILABLE ? "Update ready" : "v" OS_VERSION);
 }
+static void music_line(void) { char b[96]; mus_line(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void show_hero(int i)
 {
     shown = i;
@@ -71,7 +72,8 @@ static void show_hero(int i)
     lv_label_set_text(name_, APP[i].name);
     lv_label_set_text(title, APP[i].name);
     lv_label_set_text(line_, APP[i].line);
-    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i != 0);
+    if (i == 1) music_line();
+    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i > 1);
     lv_obj_set_flag(cards, LV_OBJ_FLAG_HIDDEN, i != 0);
     anim(name_, a_opa, 0, 255, 260, 60, NULL);
     anim(name_, a_tx, -10, 0, 320, 60, NULL);
@@ -117,6 +119,7 @@ static void settle(int i)
 static void launch(void)
 {
     if (focus == 0) page_open(&PG_SETTINGS);
+    else if (focus == 1) page_open(&PG_MUSIC);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -226,7 +229,7 @@ void home_restyle(void)
     card_vals();
 }
 void home_art_theme(void) { lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); lv_image_set_src(art_a, &art_img[T.night][focus]); }
-void home_tick(void) { static int n; if (focus == 0 && ++n % 4 == 0) card_vals(); }
+void home_tick(void) { static int n; if (++n % 4) return; if (focus == 0) card_vals(); else if (focus == 1) music_line(); }
 void home_enter(void)
 {
     home_art_theme();
