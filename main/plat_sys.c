@@ -140,11 +140,12 @@ static void check_task(void *a)
     esp_http_client_config_t h = { .url = OS_UPDATE_URL, .crt_bundle_attach = esp_crt_bundle_attach, .timeout_ms = 10000,
         .event_handler = collect, .user_data = b, .buffer_size = HTTP_BUF, .buffer_size_tx = HTTP_BUF, .user_agent = "hands-OS" };
     esp_http_client_handle_t c = b ? esp_http_client_init(&h) : NULL;
-    bool ok = false;
+    bool ok = false, none = false;
     if (c) {
         esp_err_t e = esp_http_client_perform(c);
         int st = esp_http_client_get_status_code(c);
         ok = e == ESP_OK && st == 200 && field(b, "version", v, sizeof v) && field(b, "url", u_url, sizeof u_url) && !strncmp(u_url, "https://", 8);
+        none = e == ESP_OK && st == 404;
         if (ok) field(b, "notes", notes, sizeof notes);
         ESP_LOGI(TAG, "update check: %s, status %d, newest %s, fast memory %d KB (lowest %d)", esp_err_to_name(e), st, ok ? v : "?",
             (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024);
@@ -152,7 +153,7 @@ static void check_task(void *a)
     }
     free(b);
     u_next = esp_timer_get_time() + (ok ? 6 * 3600 : 15 * 60) * 1000000LL;
-    if (!ok) u_set(u_quiet ? UPD_IDLE : UPD_ERROR, 0, "Couldn't reach the update server. Try again later.");
+    if (!ok) u_set(u_quiet ? UPD_IDLE : UPD_ERROR, 0, none ? "No update has been published yet. Try again later." : "Couldn't reach the update server. Try again later.");
     else if (vnum(v) <= vnum(OS_VERSION)) u_set(u_quiet ? UPD_IDLE : UPD_CURRENT, 0, "");
     else {
         portENTER_CRITICAL(&mux); strlcpy(U.ver, v, sizeof U.ver); portEXIT_CRITICAL(&mux);

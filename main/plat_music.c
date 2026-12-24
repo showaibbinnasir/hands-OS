@@ -3,6 +3,7 @@
 //   decode task   MP3 -> ring of samples            sound task  ring -> speaker, volume fades, spectrum
 #include "internal.h"
 #include "music.h"
+#include "weather/wx.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,14 +105,15 @@ static void snd_task(void *a)
             UNLOCK;
             continue;
         }
-        if ((!go && gain <= 0) || (have < 512 && !r_end)) {  // nothing to say: keep the line quiet, then switch the amplifier off
-            gain = 0;
+        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on();
+        if (quiet) gain = 0;
+        if (quiet && !amb) {                                 // nothing to say: keep the line quiet, then switch the amplifier off
             if (open && ++idle < 250) { memset(out, 0, sizeof out); esp_codec_dev_write(spk, out, sizeof out); }
             else { if (open) { esp_codec_dev_close(spk); open = false; } vTaskDelay(pdMS_TO_TICKS(15)); }
             continue;
         }
         idle = 0;
-        if (!spk) { spk = bsp_audio_codec_speaker_init(); if (!spk) { ESP_LOGE(TAG, "speaker chip not found"); LOCK; S.playing = false; strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(1000)); continue; } }
+        if (!spk) { spk = bsp_audio_codec_speaker_init(); if (!spk) { ESP_LOGE(TAG, "speaker chip not found"); LOCK; S.playing = false; if (!amb) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(1000)); continue; } }
         if (!open || hz != r_hz) {
             if (open) esp_codec_dev_close(spk);
             hz = r_hz;
@@ -119,10 +121,10 @@ static void snd_task(void *a)
             int e = esp_codec_dev_open(spk, &f);
             ESP_LOGI(TAG, "speaker at %d Hz: %s", hz, esp_err_to_name(e));
             open = e == 0; vol = -1;
-            if (!open) { LOCK; S.playing = false; strcpy(S.err, "The speaker didn't start"); UNLOCK; continue; }
+            if (!open) { LOCK; S.playing = false; if (!amb) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(500)); continue; }
         }
         if (vol != cfg.volume) { vol = cfg.volume; esp_codec_dev_set_out_vol(spk, vol); esp_codec_dev_set_out_mute(spk, vol == 0); }
-        int n = have < 512 ? have : 512;
+        int n = quiet ? 0 : have < 512 ? have : 512;
         for (int i = 0; i < n; i++) {                       // short fades: no clicks when pausing or skipping
             gain += go ? (gain < 1 ? .002f : 0) : -.004f;
             if (gain < 0) gain = 0;
@@ -130,7 +132,8 @@ static void snd_task(void *a)
             mono[i] = ring[(rt + i) & (RN - 1)]; out[i * 2] = out[i * 2 + 1] = mono[i] * gain;
         }
         if (n < 512) memset(out + n * 2, 0, (512 - n) * 4);
-        LOCK; if (r_job == job && rh - rt >= (uint32_t)n) { rt += n; played += n; } UNLOCK;
+        if (amb) amb_mix(out, 512, hz, go && !quiet);
+        LOCK; if (n && r_job == job && rh - rt >= (uint32_t)n) { rt += n; played += n; } UNLOCK;
         if (n == 512) { uint8_t b[BANDS]; media_bands(mono, hz, b); memcpy(bands, b, sizeof b); }
         esp_codec_dev_write(spk, out, sizeof out);
     }

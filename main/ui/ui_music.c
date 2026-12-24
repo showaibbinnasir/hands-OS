@@ -108,8 +108,8 @@ static void wave_make(wave_t *w, lv_obj_t *p, int x, int y, int wd, int h)
 #define NB 72
 #define HR 126.f
 typedef struct { uint32_t at; uint8_t bar, cov, rad; } hp_t;
-static hp_t *hp; static int hn; static uint8_t *hpx; static lv_image_dsc_t hd; static lv_obj_t *halo;
-static float hl[NB]; static bool h_still;
+static hp_t *hp; static int hn; static uint8_t *hpx; static lv_image_dsc_t hd; static lv_obj_t *halo, *halo2;     // player, home
+static float hl[NB]; static bool h_still, pl_front;
 static void halo_init(void)
 {
     if (hp) return;
@@ -142,12 +142,13 @@ static void halo_draw(void)
     h_still = mv < .4f;
     int l4[NB]; for (int b = 0; b < NB; b++) l4[b] = hl[b] * 4 + 4;
     for (int i = 0; i < hn; i++) { int k = l4[hp[i].bar] - hp[i].rad; hpx[hp[i].at] = k <= 0 ? 0 : k >= 4 ? hp[i].cov : hp[i].cov * k >> 2; }
-    lv_obj_invalidate(halo);
+    if (pl_front) lv_obj_invalidate(halo); else if (halo2) lv_obj_invalidate(halo2);
 }
 
 /* =================================================================== player */
 static lv_obj_t *pl, *bk[2], *rd[2], *l_src, *l_title, *l_art, *b_play, *b_shuf, *b_rep, *l_vol, *s_vol;
 static lv_obj_t *card, *k_th[2], *k_title, *k_art, *k_play;
+static lv_obj_t *hero, *hc[2], *h_play;
 static bool pl_empty;
 static void a_iopa(void *o, int32_t v) { lv_obj_set_style_image_opa(o, v, 0); }
 
@@ -168,6 +169,7 @@ static void do_rep(lv_event_t *e)
     (void)e; cfg.repeat = (cfg.repeat + 1) % 3; plat_cfg_save(); modes();
     toast(cfg.repeat == REPEAT_ONE ? IC_REPEAT_ONCE : IC_REPEAT, c1, cfg.repeat == REPEAT_ONE ? "Repeating this song" : cfg.repeat ? "Repeating all songs" : "Repeat off");
 }
+static void vol_ic(void) { set_text(l_vol, !cfg.volume ? IC_SPEAKER_X : cfg.volume < 50 ? IC_SPEAKER_LOW : IC_SPEAKER_HIGH); }
 static void do_vol(lv_event_t *e)
 {
     cfg.volume = lv_slider_get_value(s_vol);
@@ -200,6 +202,7 @@ static void settle(void)                     // the incoming cover is now simply
     if (!fading) return;
     fading = false;
     if (pl && !pl_empty) for (int i = 0; i < 2; i++) { lv_obj_t *n = i ? rd[1] : bk[1]; lv_anim_delete(n, NULL); lv_image_set_src(i ? rd[0] : bk[0], &D[di][i]); lv_obj_add_flag(n, LV_OBJ_FLAG_HIDDEN); }
+    if (hero) { lv_anim_delete(hc[1], NULL); lv_image_set_src(hc[0], &D[di][1]); lv_obj_add_flag(hc[1], LV_OBJ_FLAG_HIDDEN); }
     if (card) { lv_anim_delete(k_th[1], NULL); lv_image_set_src(k_th[0], &D[di][2]); lv_obj_add_flag(k_th[1], LV_OBJ_FLAG_HIDDEN); }
     plat_music_cover_release();
 }
@@ -212,6 +215,7 @@ static void tint(void)
         lv_obj_set_style_bg_color(s_vol, COL(c1), LV_PART_INDICATOR);
         modes();
     }
+    if (hero) lv_obj_set_style_image_recolor(halo2, COL(c1), 0);
     if (card) {
         lv_obj_set_style_bg_color(card, lv_color_mix(COL(c1), lv_color_hex(0x10131E), 112), 0);
         lv_obj_set_style_bg_grad_color(card, lv_color_mix(COL(c2), lv_color_hex(0x10131E), 62), 0);
@@ -231,7 +235,9 @@ static void cover_new(void)
     c1 = n->c1; c2 = n->c2; c3 = n->c3;
     fading = true;
     bool shown = pl && !pl_empty && !lv_obj_has_flag(bk[0], LV_OBJ_FLAG_HIDDEN);
-    if (!shown || cfg.reduce_motion) { settle(); if (pl && !pl_empty) { lv_obj_remove_flag(bk[0], LV_OBJ_FLAG_HIDDEN); lv_obj_remove_flag(rd[0], LV_OBJ_FLAG_HIDDEN); } }
+    bool home = hero && !lv_obj_has_flag(hero, LV_OBJ_FLAG_HIDDEN) && !page_any();
+    if (home && !shown && !cfg.reduce_motion && lv_image_get_src(hc[0])) { lv_image_set_src(hc[1], &D[di][1]); lv_obj_remove_flag(hc[1], LV_OBJ_FLAG_HIDDEN); anim(hc[1], a_iopa, 0, 255, 520, 0, faded); }
+    else if (!shown || cfg.reduce_motion) { settle(); if (pl && !pl_empty) { lv_obj_remove_flag(bk[0], LV_OBJ_FLAG_HIDDEN); lv_obj_remove_flag(rd[0], LV_OBJ_FLAG_HIDDEN); } }
     else {
         lv_obj_t *t[] = { bk[1], rd[1], k_th[1] };
         for (int i = 0; i < 3; i++) {
@@ -380,6 +386,31 @@ lv_obj_t *mus_card(lv_obj_t *p, int x, int y, int w)
     tint(); words(false);
     return card;
 }
+/* ================================================== cover and spectrum on the home screen */
+lv_obj_t *mus_hero(lv_obj_t *p, int cx, int cy, lv_event_cb_t open)
+{
+    halo_init();
+    hero = box(p, cx - HD / 2, cy - HD / 2, HD, HD);
+    halo2 = lv_image_create(hero); if (hpx) lv_image_set_src(halo2, &hd);
+    lv_obj_set_style_image_recolor_opa(halo2, 255, 0);
+    for (int i = 0; i < 2; i++) { hc[i] = lv_image_create(hero); lv_obj_set_pos(hc[i], (HD - COVER_D) / 2, (HD - COVER_D) / 2); if (i) lv_obj_add_flag(hc[i], LV_OBJ_FLAG_HIDDEN); }
+    lv_obj_t *z = box(hero, (HD - COVER_D) / 2, (HD - COVER_D) / 2, COVER_D, COVER_D);
+    tap(z, open, NULL); lv_obj_add_flag(z, LV_OBJ_FLAG_EVENT_BUBBLE); lv_obj_add_flag(hero, LV_OBJ_FLAG_EVENT_BUBBLE);
+    h_play = round_btn(hero, HD / 2 + 86, HD / 2 + 86, 64, IC_PLAY, &ic32, 0xFFFFFF, do_toggle);
+    bg(h_play, 0x0B0E17, 32); lv_obj_set_style_bg_opa(h_play, 215, 0); lv_obj_set_style_bg_color(h_play, lv_color_white(), LV_STATE_PRESSED); lv_obj_set_style_bg_opa(h_play, 120, LV_STATE_PRESSED);
+    lv_obj_add_flag(hero, LV_OBJ_FLAG_HIDDEN);
+    return hero;
+}
+bool mus_hero_show(bool on)                // true: it is there
+{
+    on = on && hero && cov && M.cur >= 0 && (M.playing || M.pos > 0);
+    if (on == lv_obj_has_flag(hero, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_set_flag(hero, LV_OBJ_FLAG_HIDDEN, !on); h_still = false;
+        if (on) { if (!fading) lv_image_set_src(hc[0], &D[di][1]); play_icon(h_play); tint(); if (!cfg.reduce_motion) { anim(hero, a_tx, 60, 0, 560, 60, NULL); for (int i = 0; i < 2; i++) anim(hc[i], a_iopa, 0, 255, 420, 60, NULL); anim(halo2, a_iopa, 0, 255, 520, 160, NULL); for (int i = 0; i < NB; i++) hl[i] = 0; } }
+    }
+    return on;
+}
+void mus_home(char *b, size_t n) { if (M.artist[0]) snprintf(b, n, "%s\n%s", M.title, M.artist); else snprintf(b, n, "%s", M.title); }
 /* =================================================================== heartbeat */
 void mus_line(char *b, size_t n)           // for the home screen
 {
@@ -396,18 +427,21 @@ static void beat(lv_timer_t *t)
     static uint32_t lib; static int cur = -2; static bool was; static char err[64], name[72];
     plat_music_get(&M);
     cover_new();
-    bool panel = panel_open(), seen = pl && !pl_empty && page_top(&PG_MUSIC) && !panel;
+    bool panel = panel_open(), seen = pl && !pl_empty && page_top(&PG_MUSIC) && !panel, home = hero && !lv_obj_has_flag(hero, LV_OBJ_FLAG_HIDDEN) && !page_any() && !panel;
+    pl_front = seen;
+    if (seen && !lv_obj_has_state(s_vol, LV_STATE_PRESSED) && lv_slider_get_value(s_vol) != cfg.volume) { lv_slider_set_value(s_vol, cfg.volume, LV_ANIM_OFF); vol_ic(); }
     if (M.lib != lib) { lib = M.lib; if (page_top(&PG_SONGS) || (page_top(&PG_MUSIC) && pl && pl_empty != (M.n == 0))) page_rebuild(); }
     if (M.cur != cur || strcmp(name, M.title)) { bool f = cur == -2; cur = M.cur; strcpy(name, M.title); words(!f); W1.still = W2.still = false; mark(); }
-    if (M.playing != was) { was = M.playing; if (pl && !pl_empty) play_icon(b_play); if (card) play_icon(k_play); mark(); W1.still = W2.still = false; }
+    if (M.playing != was) { was = M.playing; if (pl && !pl_empty) play_icon(b_play); if (card) play_icon(k_play); if (hero) play_icon(h_play); mark(); W1.still = W2.still = false; }
     if (strcmp(err, M.err)) { strcpy(err, M.err); if (err[0]) toast(IC_WARNING_CIRCLE, T.danger, err); }
-    if (!seen && !panel) return;
+    if (!seen && !panel && !home) return;
     if (M.playing) plat_music_bands(bands);
     float e = 0; for (int i = 0; i < 9; i++) e += bands[i];
     e = M.playing ? LV_MIN(1.f, e / 9 / 215.f) : 0;
     energy += (e - energy) * (e > energy ? .45f : .12f);
     phase += .035f + .075f * energy;
     bool mv = M.playing || energy > .02f;
+    if (home) halo_draw();
     if (seen) { halo_draw(); if (W1.o) wave_draw(&W1, mv); }
     if (panel && card && W2.o) { play_icon(k_play); wave_draw(&W2, mv); }
 }

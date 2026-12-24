@@ -4,21 +4,27 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 
 ![Home screen](docs/home.png)
 
+![Weather, rain](docs/weather_rain.png)
+
+| Clear and cloudy nights | Sunny days |
+| --- | --- |
+| ![Night](docs/weather_night.png) | ![Sun](docs/weather_sun.png) |
+
 ![Music player](docs/player.png)
 
-| Pull-down panel | Wi-Fi keyboard |
-| --- | --- |
-| ![Panel](docs/panel.png) | ![Keyboard](docs/wifi.png) |
+| Music on the home screen | Pull-down panel | Wi-Fi keyboard |
+| --- | --- | --- |
+| ![Home](docs/music_home.png) | ![Panel](docs/panel.png) | ![Keyboard](docs/wifi.png) |
 
 ## What works
 
-- Start-up animation, home screen with a preview of each app, pull-down panel with brightness
+- Start-up animation, home screen with a preview of each app, pull-down panel with brightness and volume
 - Settings: Wi-Fi, Bluetooth Low Energy, display options, version and updates
 - Updates over Wi-Fi from this repository's releases
+- Weather: a living scene that follows the forecast (a turning sun or moon with its real phase, drifting clouds, rain running down the glass, lightning, snow, fog), with matching sounds made on the board. Hourly and daily forecast, up to six places, °C or °F
+- Music: plays MP3 files from built-in storage and a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat, a card in the pull-down panel, and the cover and spectrum on the home screen
 
-- Music: plays MP3 files from built-in storage and a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat, and a card in the pull-down panel
-
-Photos, Weather and Games are placeholders for now.
+Photos and Games are placeholders for now.
 
 ## Build and flash
 
@@ -59,10 +65,11 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `main/ui` | Screens, animations, keyboard |
 | `main/net_wifi.c`, `net_bt.c`, `plat_sys.c` | Wi-Fi, Bluetooth, clock, storage, updates |
 | `main/media`, `plat_music.c` | Finding and decoding songs, covers, speaker and memory card |
+| `main/weather`, `plat_weather.c` | The weather scene, forecast reader and sounds |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |
 | `tools/sim` | Runs the screens on a Linux PC and saves pictures (needs LVGL 9.5.0 cloned into `lvgl/`, then `python3 gen.py && ninja && mkdir -p out && ./sim s1.txt`) |
 | `tools/art` | Makes the backgrounds, fonts and icons |
 
 ## Credits
 
-Icons: [Phosphor Icons](https://phosphoricons.com) (MIT). MP3 decoding: [minimp3](https://github.com/lieff/minimp3) (CC0). Pictures: [stb_image](https://github.com/nothings/stb) (public domain). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). Their licences are in `licenses/`. Built with [LVGL](https://lvgl.io) and ESP-IDF.
+Icons: [Phosphor Icons](https://phosphoricons.com) (MIT). MP3 decoding: [minimp3](https://github.com/lieff/minimp3) (CC0). Pictures: [stb_image](https://github.com/nothings/stb) (public domain). Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use). Weather icons: [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). Their licences are in `licenses/`. Built with [LVGL](https://lvgl.io) and ESP-IDF.

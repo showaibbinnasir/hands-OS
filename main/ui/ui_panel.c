@@ -1,5 +1,6 @@
 // Status bar plus the half-height panel that follows the finger down.
 #include "ui.h"
+#include "../music.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,7 +8,7 @@
 #define PH1 414
 static int PH = PH0;
 static lv_obj_t *mcard;
-static lv_obj_t *scrim, *panel, *bar, *b_time, *b_date, *b_icons, *grab, *p_time, *p_date, *q[4], *q_ic[4], *q_t[4], *q_s[4], *sl, *sl_ic, *sl_v;
+static lv_obj_t *scrim, *panel, *bar, *b_time, *b_date, *b_icons, *grab, *p_time, *p_date, *q[4], *q_ic[4], *q_t[4], *q_s[4], *sl, *sl_ic, *sl_v, *sv, *sv_ic, *sv_v;
 static int py = -PH0;                      // panel top: -PH closed, 0 open
 static const char *DN[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, *DL[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 static const char *MN[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
@@ -82,14 +83,42 @@ static void quick(lv_event_t *e)
     }
     panel_tick();
 }
+static void sl_look(lv_obj_t *s, lv_obj_t *i, lv_obj_t *v);
 static void bright(lv_event_t *e)
 {
     cfg.brightness = lv_slider_get_value(sl);
     plat_brightness(cfg.brightness);
-    char b[8]; snprintf(b, sizeof b, "%d%%", cfg.brightness); lv_label_set_text(sl_v, b);
+    char b[8]; snprintf(b, sizeof b, "%d%%", cfg.brightness); lv_label_set_text(sl_v, b); sl_look(sl, sl_ic, sl_v);
     if (lv_event_get_code(e) == LV_EVENT_RELEASED) plat_cfg_save();
 }
+static const char *vol_icon(void) { return !cfg.volume ? IC_SPEAKER_X : cfg.volume < 50 ? IC_SPEAKER_LOW : IC_SPEAKER_HIGH; }
 static void set_text(lv_obj_t *l, const char *s) { if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s); }
+static void loud(lv_event_t *e)
+{
+    cfg.volume = lv_slider_get_value(sv);
+    plat_music_volume(cfg.volume);
+    char b[8]; snprintf(b, sizeof b, "%d%%", cfg.volume); set_text(sv_v, b); set_text(sv_ic, vol_icon()); sl_look(sv, sv_ic, sv_v);
+    if (lv_event_get_code(e) == LV_EVENT_RELEASED) plat_cfg_save();
+}
+static lv_obj_t *slider(int x, int lo, lv_event_cb_t cb, const char *ic, lv_obj_t **i, lv_obj_t **v)
+{
+    lv_obj_t *s = lv_slider_create(panel);
+    lv_obj_remove_style_all(s);
+    lv_obj_set_pos(s, x, 164); lv_obj_set_size(s, 356, 46);
+    lv_slider_set_range(s, lo, 100);
+    lv_obj_set_style_radius(s, 18, LV_PART_MAIN); lv_obj_set_style_radius(s, 18, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(s, 255, LV_PART_MAIN); lv_obj_set_style_bg_opa(s, 255, LV_PART_INDICATOR);
+    lv_obj_add_event_cb(s, cb, LV_EVENT_VALUE_CHANGED, NULL); lv_obj_add_event_cb(s, cb, LV_EVENT_RELEASED, NULL);
+    *i = txt(s, ic, &ic24, 0); lv_obj_align(*i, LV_ALIGN_LEFT_MID, 14, 0);
+    *v = txt(s, "", fnt(F_BODY, true), 0); lv_obj_align(*v, LV_ALIGN_RIGHT_MID, -18, 0);
+    return s;
+}
+static void sl_look(lv_obj_t *s, lv_obj_t *i, lv_obj_t *v)       // the words sit on the bar when it is full and on the track when it isn't
+{
+    int k = lv_slider_get_value(s);
+    lv_obj_set_style_text_color(i, COL(k > 14 ? (T.night ? 0x55617A : 0xFFFFFF) : T.text2), 0);
+    lv_obj_set_style_text_color(v, COL(k > 86 ? (T.night ? 0x55617A : 0xFFFFFF) : T.text2), 0);
+}
 static void qset(int i, bool on, const char *ic, const char *s)
 {
     lv_color_t c = COL(on ? T.accent : T.night ? 0x222A3E : 0xE4E9F1);
@@ -126,6 +155,9 @@ void panel_tick(void)
     qset(3, false, IC_GEAR_SIX, "All options");
     if (!lv_obj_has_state(sl, LV_STATE_PRESSED) && lv_slider_get_value(sl) != cfg.brightness) { lv_slider_set_value(sl, cfg.brightness, LV_ANIM_OFF); }
     snprintf(s, sizeof s, "%d%%", cfg.brightness); set_text(sl_v, s);
+    if (!lv_obj_has_state(sv, LV_STATE_PRESSED) && lv_slider_get_value(sv) != cfg.volume) lv_slider_set_value(sv, cfg.volume, LV_ANIM_OFF);
+    snprintf(s, sizeof s, "%d%%", cfg.volume); set_text(sv_v, s); set_text(sv_ic, vol_icon());
+    sl_look(sl, sl_ic, sl_v); sl_look(sv, sv_ic, sv_v);
 }
 void bar_style(void)
 {
@@ -143,9 +175,11 @@ void panel_restyle(void)
     lv_obj_set_style_text_font(p_date, fnt(F_BODY, false), 0);
     bar_style();
     for (int i = 0; i < 4; i++) { lv_obj_set_style_text_font(q_t[i], fnt(LV_MIN(F_BODY, F_BODY + 2 - cfg.text_size), true), 0); }
-    lv_obj_set_style_bg_color(sl, COL(T.night ? 0x222A3E : 0xDCE2EC), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sl, COL(T.night ? 0xF2F5FB : T.accent), LV_PART_INDICATOR);
-    lv_obj_set_style_text_color(sl_ic, COL(T.night ? 0x55617A : 0xFFFFFF), 0); lv_obj_set_style_text_color(sl_v, COL(T.text2), 0);
+    lv_obj_t *q2[] = { sl, sv };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_color(q2[i], COL(T.night ? 0x222A3E : 0xDCE2EC), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(q2[i], COL(T.night ? 0xF2F5FB : T.accent), LV_PART_INDICATOR);
+    }
     panel_tick(); panel_tick();
 }
 void bar_show(bool on)
@@ -183,15 +217,7 @@ void panel_create(void)
         lv_obj_set_width(q_s[i], 112); lv_label_set_long_mode(q_s[i], LV_LABEL_LONG_MODE_DOTS); lv_obj_set_height(q_s[i], 19);
         tap(q[i], quick, (void *)(intptr_t)i);
     }
-    sl = lv_slider_create(panel);
-    lv_obj_remove_style_all(sl);
-    lv_obj_set_pos(sl, 22, 164); lv_obj_set_size(sl, 724, 46);
-    lv_slider_set_range(sl, 5, 100);
-    lv_obj_set_style_radius(sl, 18, LV_PART_MAIN); lv_obj_set_style_radius(sl, 18, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(sl, 255, LV_PART_MAIN); lv_obj_set_style_bg_opa(sl, 255, LV_PART_INDICATOR);
-    lv_obj_add_event_cb(sl, bright, LV_EVENT_VALUE_CHANGED, NULL); lv_obj_add_event_cb(sl, bright, LV_EVENT_RELEASED, NULL);
-    sl_ic = txt(sl, IC_SUN, &ic24, 0); lv_obj_align(sl_ic, LV_ALIGN_LEFT_MID, 14, 0);
-    sl_v = txt(sl, "", fnt(F_BODY, true), 0); lv_obj_align(sl_v, LV_ALIGN_RIGHT_MID, -18, 0);
+    sl = slider(22, 5, bright, IC_SUN, &sl_ic, &sl_v); sv = slider(390, 0, loud, vol_icon(), &sv_ic, &sv_v);
     lv_slider_set_value(sl, cfg.brightness, LV_ANIM_OFF);
     mcard = mus_card(panel, 22, 226, SW - 24 - 44);
     lv_obj_add_flag(mcard, LV_OBJ_FLAG_HIDDEN);

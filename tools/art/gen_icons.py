@@ -4,7 +4,7 @@ import numpy as np
 R='node_modules/@phosphor-icons/web/src/'
 css=open(R+'fill/style.css').read()
 code={m[0]:int(m[1],16) for m in re.findall(r'\.ph-fill\.ph-([a-z0-9-]+):before \{\s*content: "\\([0-9a-f]+)"',css)}
-fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west play pause skip-back skip-forward shuffle repeat repeat-once playlist speaker-low speaker-x vinyl-record music-note memory'''.split()
+fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west play pause skip-back skip-forward shuffle repeat repeat-once playlist speaker-low speaker-x vinyl-record music-note memory wind drop thermometer-simple map-pin sun-horizon umbrella'''.split()
 bold='caret-left caret-right caret-down caret-up check x plus arrow-elbow-down-left keyboard magnifying-glass arrow-left arrow-right waveform'.split()
 miss=[n for n in fill+bold if n not in code]; print('missing',miss)
 fill=[n for n in fill if n in code]; bold=[n for n in bold if n in code and n not in fill]
@@ -23,6 +23,7 @@ rng='0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026
 for s in (15,17,20,22,25,28,33,40,48,60):
     conv(s,f'fr_{s}',['--font',F%400,'-r',rng]); conv(s,f'fs_{s}',['--font',F%600,'-r',rng])
 conv(92,'clock_92',['--font',F%300,'-r','0x20,0x2D,0x30-0x3A'])
+conv(112,'temp_112',['--font',F%300,'-r','0x20,0x2D,0x30-0x39,0xB0,0x2013'])
 # app icons as alpha images that can be scaled, plus soft sprites
 def arr(name,a):
     h,w=a.shape

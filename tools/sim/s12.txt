@@ -1,0 +1,6 @@
+run 9000
+tap 392 96
+run 1200
+tap 100 110
+run 5500
+shot weather

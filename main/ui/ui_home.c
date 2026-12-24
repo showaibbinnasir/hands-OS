@@ -13,13 +13,14 @@ static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Settings", "Network, display and system", 0x3F6BFF, 0x1B2F9E },
     { "Music", "Plays MP3 files", 0xF0508E, 0x7A2BC4 },
     { "Photos", "Coming in a later version", 0x2FCFB0, 0x0D6E7A },
-    { "Weather", "Coming in a later version", 0xFFA85C, 0xC4553F },
+    { "Weather", "Forecast for anywhere", 0xFFA85C, 0xC4553F },
     { "Games", "Coming in a later version", 0xF2505A, 0x7E1F6E },
 };
 static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4 };
 static lv_obj_t *art_a, *art_b, *tile[NAPP], *icon[NAPP], *ring, *name_, *title, *line_, *open_, *cards, *card[3], *val[3];
 static int pos, focus, shown = -1;       // pos: scroll position, 1000 per app
 static lv_timer_t *art_t;
+static bool hero;
 static int moved;                         // the current touch turned into a drag
 
 static void place(void)
@@ -64,16 +65,24 @@ static void card_vals(void)
     upd_info_t u; plat_upd_get(&u);
     lv_label_set_text(val[2], u.state == UPD_AVAILABLE ? "Update ready" : "v" OS_VERSION);
 }
-static void music_line(void) { char b[96]; mus_line(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
+static void music_line(void)
+{
+    bool h = mus_hero_show(focus == 1); char b[160];
+    if (h != hero) { hero = h; lv_label_set_text(title, h ? "Now playing" : APP[1].name); lv_obj_set_style_text_font(title, fnt(h ? F_BIG : F_HUGE, true), 0); }
+    if (h) { mus_home(b, sizeof b); const char *s = mus_playing() ? "Now playing" : "Paused"; if (strcmp(lv_label_get_text(title), s)) lv_label_set_text(title, s); } else mus_line(b, sizeof b);
+    if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b);
+}
+static void wx_line(void) { char b[96]; wx_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void show_hero(int i)
 {
     shown = i;
     lv_obj_t *all[] = { title, line_, open_ };
     lv_label_set_text(name_, APP[i].name);
-    lv_label_set_text(title, APP[i].name);
+    lv_label_set_text(title, APP[i].name); hero = false; lv_obj_set_style_text_font(title, fnt(F_HUGE, true), 0);
     lv_label_set_text(line_, APP[i].line);
-    if (i == 1) music_line();
-    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i > 1);
+    if (i == 1) music_line(); else mus_hero_show(false);
+    if (i == 3) wx_line();
+    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i > 1 && i != 3);
     lv_obj_set_flag(cards, LV_OBJ_FLAG_HIDDEN, i != 0);
     anim(name_, a_opa, 0, 255, 260, 60, NULL);
     anim(name_, a_tx, -10, 0, 320, 60, NULL);
@@ -120,6 +129,7 @@ static void launch(void)
 {
     if (focus == 0) page_open(&PG_SETTINGS);
     else if (focus == 1) page_open(&PG_MUSIC);
+    else if (focus == 3) page_open(&PG_WEATHER);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -187,6 +197,7 @@ void home_create(void)
     lv_obj_t *l = txt(open_, "Open", fnt(F_BODY, true), 0); lv_obj_center(l);
     tap(open_, open_cb, NULL);
     lv_obj_add_flag(open_, LV_OBJ_FLAG_EVENT_BUBBLE);
+    mus_hero(h, 614, 296, open_cb);
     cards = box(h, 344, 304, 420, 152);
     lv_obj_add_flag(cards, LV_OBJ_FLAG_EVENT_BUBBLE);
     static const char *const CI[] = { IC_WIFI_HIGH, IC_SUN, IC_SHIELD_CHECK }, *const CT[] = { "Network", "Display", "Version" };
@@ -209,7 +220,7 @@ void home_restyle(void)
     lv_obj_set_style_border_color(ring, COL(w), 0);
     lv_obj_set_style_text_color(name_, COL(w), 0); lv_obj_set_style_text_font(name_, fnt(F_SUB, false), 0);
     lv_obj_set_pos(name_, X0 + BIG + GAP + 4, Y0 + SM + 10);
-    lv_obj_set_style_text_color(title, COL(w), 0); lv_obj_set_style_text_font(title, fnt(F_HUGE, true), 0);
+    lv_obj_set_style_text_color(title, COL(w), 0); lv_obj_set_style_text_font(title, fnt(hero ? F_BIG : F_HUGE, true), 0);
     lv_obj_set_pos(title, X0, 296 - lv_font_get_line_height(fnt(F_HUGE, true)));
     lv_obj_set_style_text_color(line_, COL(cfg.contrast == 2 ? w : T.night ? 0xC3CDE2 : 0x3C475C), 0); lv_obj_set_style_text_font(line_, fnt(F_BODY, false), 0);
     lv_obj_set_width(line_, 280); lv_obj_set_pos(line_, X0, 304);
@@ -229,7 +240,7 @@ void home_restyle(void)
     card_vals();
 }
 void home_art_theme(void) { lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); lv_image_set_src(art_a, &art_img[T.night][focus]); }
-void home_tick(void) { static int n; if (++n % 4) return; if (focus == 0) card_vals(); else if (focus == 1) music_line(); }
+void home_tick(void) { static int n; if (++n % 4) return; if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 3) wx_line(); }
 void home_enter(void)
 {
     home_art_theme();

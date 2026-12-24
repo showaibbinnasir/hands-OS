@@ -219,3 +219,12 @@ bool cover_make(const track_t *t, cover_t *c)
     BIG_FREE(s); BIG_FREE(im.px);
     return true;
 }
+/* small helpers for artwork built into the app */
+void pic_free(void *p) { big_no(p); }
+uint8_t *pic_gray(const uint8_t *f, int len, int *w, int *h) { int n; return stbi_load_from_memory(f, len, w, h, &n, 1); }
+uint32_t *pic_argb(const uint8_t *f, int len, int *w, int *h)
+{
+    int n; uint8_t *p = stbi_load_from_memory(f, len, w, h, &n, 4);
+    if (p) for (int i = 0; i < *w * *h; i++) { uint8_t r = p[i * 4]; p[i * 4] = p[i * 4 + 2]; p[i * 4 + 2] = r; }
+    return (uint32_t *)p;
+}

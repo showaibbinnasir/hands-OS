@@ -64,5 +64,6 @@ void app_main(void)
     wifi_begin();
     bt_begin();
     music_begin();
+    weather_begin();
     ESP_LOGI(TAG, OS_NAME " " OS_VERSION " running");
 }

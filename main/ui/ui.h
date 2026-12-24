@@ -63,7 +63,7 @@ void home_art_theme(void);
 void panel_create(void); void panel_restyle(void); void panel_tick(void); void bar_show(bool on); void panel_close(void);
 
 typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full; } page_t;     // full: dark, edge to edge, draws its own content
-extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS;
+extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES;
 void page_open(const page_t *pg);       // from home: grows out of the tile; deeper: slides in
 void page_deep(const page_t *const *chain, int n);
 void page_back(void);
@@ -78,6 +78,9 @@ void pages_tick(void);
 /* music */
 void mus_init(void); bool mus_has(void); bool mus_playing(void); void mus_line(char *b, size_t n);
 lv_obj_t *mus_card(lv_obj_t *p, int x, int y, int w);
+lv_obj_t *mus_hero(lv_obj_t *p, int cx, int cy, lv_event_cb_t open);      // round cover with its sound halo and controls, for the home screen
+bool mus_hero_show(bool on); void mus_home(char *b, size_t n);
+bool wx_home(char *b, size_t n);
 bool panel_open(void); void bar_style(void); bool ui_asleep(void);
 
 /* art */
