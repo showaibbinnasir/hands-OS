@@ -32,7 +32,15 @@ static void big_no(void *p) { if (p) BIG_FREE(p); }
 
 typedef struct { uint8_t *px; int w, h; } rgb_t;
 typedef struct { const uint8_t *p, *end; rgb_t *o; int sc; } io_t;           // sc: each side is made 2^sc times smaller while decoding
-static size_t in_cb(JDEC *j, uint8_t *b, size_t n) { io_t *io = j->device; size_t l = io->end - io->p; if (n > l) n = l; if (b) memcpy(b, io->p, n); io->p += n; return n; }
+#ifdef ESP_PLATFORM
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+static void breathe(void) { static int64_t last; int64_t t = esp_timer_get_time(); if (t - last > 250000) { vTaskDelay(1); last = esp_timer_get_time(); } }       // big photos take seconds: let the quiet tasks have a turn
+#else
+static void breathe(void) {}
+#endif
+static size_t in_cb(JDEC *j, uint8_t *b, size_t n) { breathe(); io_t *io = j->device; size_t l = io->end - io->p; if (n > l) n = l; if (b) memcpy(b, io->p, n); io->p += n; return n; }
 static int out_cb(JDEC *j, void *bmp, JRECT *r)
 {
     io_t *io = j->device; const uint8_t *s = bmp;
@@ -281,6 +289,7 @@ bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
         if (stbi_info_from_memory(f, len, &w, &hh, &n) && w > 0 && hh > 0 && w <= 6000 && hh <= 6000 && w * hh <= 2300000 && (o.px = stbi_load_from_memory(f, len, &w, &hh, &n, 3))) { o.w = w; o.h = hh; ok = true; *rw = turn >= 5 ? hh : w; *rh = turn >= 5 ? w : hh; }
     }
     BIG_FREE(f);
+    breathe();
     if (ok) {
         bool side = turn >= 5; int sw = side ? o.h : o.w, sh = side ? o.w : o.h, w = SW, hh = SW * sh / sw; if (hh > SH) { hh = SH; w = SH * sw / sh; }
         if (w > sw * 3 || hh > sh * 3) { w = sw * 3; hh = sh * 3; }                                       // tiny pictures stay small instead of turning to mush
@@ -298,6 +307,7 @@ bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
             }
             static const uint8_t D[4][4] = { {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5} };
             memset(out, 0, SW * SH * 2); int x0 = (SW - w) / 2, y0 = (SH - hh) / 2;
+            breathe();
             for (int y = 0; y < hh; y++) for (int x = 0; x < w; x++) {
                 int u = x, v = y, t = LV_CLAMP(0, 160 - y - y0, 80), lit = 256 - t * 180 / 80;           // darker towards the top, where the name and the status bar are
                 if (turn == 3) { u = bw - 1 - x; v = bh - 1 - y; } else if (turn == 6 || turn == 5) { u = y; v = bh - 1 - x; } else if (turn == 8 || turn == 7) { u = bw - 1 - y; v = x; }
