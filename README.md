@@ -38,6 +38,8 @@ Only chip revision 3.0 or newer is supported.
 python3 tools/release.py build/hands_os.bin "What is new, in one short line"
 ```
 
+This needs the GitHub CLI. Without it, add a folder name at the end: the tool then writes `hands-os.bin` and `update.json` there and prints a link to a filled-in release page where you add both files and publish.
+
 Boards check shortly after connecting to Wi-Fi and then every 6 hours. They show a message when there is a newer version, and nothing is installed until someone taps **Download and install**. You can also check by hand in Settings > Version.
 
 A new version goes into the second of two slots. If it crashes before it has been running for about 15 seconds, the board goes back to the old one at the next start.
