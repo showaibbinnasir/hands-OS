@@ -3,6 +3,7 @@
 //   decode task   MP3 -> ring of samples            sound task  ring -> speaker, volume fades, spectrum
 #include "internal.h"
 #include "music.h"
+#include "files/files.h"
 #include "weather/wx.h"
 #include "games.h"
 #include <stdio.h>
@@ -175,6 +176,8 @@ void plat_music_cover_release(void) { LOCK; cv_old = -1; UNLOCK; }
 
 /* ================================================================= library */
 static sdmmc_card_t *card;
+static SemaphoreHandle_t card_use;               // taken while someone reads or writes files on the card, so it is never let go in the middle
+static volatile bool card_bad, flash_ok, look_again; static struct { volatile bool ok; uint64_t total, free; } room[NVOL];
 esp_err_t esp_vfs_fat_mount_initialized(sdmmc_card_t *card, const char *base_path, const esp_vfs_fat_mount_config_t *mount_config);      // in ESP-IDF, missing from its public header
 static bool card_mount(void)
 {
@@ -193,28 +196,31 @@ static bool card_mount(void)
         if (e != ESP_OK) return false;
         ready = true;
     }
-    if (sdmmc_card_init(&h, &c) != ESP_OK) { sdmmc_card_deinit(&c); return false; }
+    if (sdmmc_card_init(&h, &c) != ESP_OK) { sdmmc_card_deinit(&c); card_bad = false; return false; }
     const esp_vfs_fat_mount_config_t m = { .format_if_mount_failed = false, .max_files = 6, .allocation_unit_size = 16 * 1024 };
     esp_err_t e = esp_vfs_fat_mount_initialized(&c, CARD_DIR, &m);
     if (e != ESP_OK) {
         static bool told;
         ESP_LOGW(TAG, "card can't be read: %s", esp_err_to_name(e));
         if (!told) { LOCK; strcpy(S.err, "This memory card isn't FAT32"); UNLOCK; }
-        told = true;
+        told = card_bad = true;
         sdmmc_card_deinit(&c);
         return false;
     }
+    card_bad = false; room[VOL_CARD].ok = false;
     card = &c;
     return true;
 }
 static void card_drop(void)
 {
+    xSemaphoreTake(card_use, portMAX_DELAY);
     BYTE d = ff_diskio_get_pdrv_card(card);
     char drv[3] = { '0' + d, ':', 0 };
     if (d != 0xFF) { f_mount(0, drv, 0); ff_diskio_unregister(d); }
     esp_vfs_fat_unregister_path(CARD_DIR);
     sdmmc_card_deinit(card);
-    card = NULL;
+    card = NULL; room[VOL_CARD].ok = false;
+    xSemaphoreGive(card_use);
 }
 static int wifi_state(void) { static wifi_info_t w; plat_wifi_get(&w); return w.state; }
 static void rescan(void)
@@ -233,13 +239,14 @@ static void rescan(void)
     S.n = n; S.cur = cur; S.card = card != NULL; S.scanning = false; S.lib++;
     if (cur < 0 && n) start(0, 0, false);
     if (!n) { S.playing = false; S.title[0] = S.artist[0] = 0; job++; }
-    if (lost) snprintf(S.err, sizeof S.err, "The memory card was removed");
+    if (lost && !card) snprintf(S.err, sizeof S.err, "The memory card was removed");
     UNLOCK;
 }
 static void lib_task(void *a)
 {
     const esp_vfs_fat_mount_config_t c = { .max_files = 6 };
     esp_err_t e = esp_vfs_fat_spiflash_mount_ro(FLASH_DIR, "storage", &c);
+    flash_ok = e == ESP_OK;
     ESP_LOGI(TAG, "built-in songs: %s", esp_err_to_name(e));
     esp_log_level_set("vfs_fat_sdmmc", ESP_LOG_NONE); esp_log_level_set("sdmmc_common", ESP_LOG_NONE);     // an empty slot isn't an error
     esp_log_level_set("sdmmc_sd", ESP_LOG_NONE); esp_log_level_set("sdmmc_cmd", ESP_LOG_NONE); esp_log_level_set("sdmmc_req", ESP_LOG_NONE); esp_log_level_set("SDMMC_HOST", ESP_LOG_NONE); esp_log_level_set("sdmmc_periph", ESP_LOG_NONE); esp_log_level_set("sdmmc_init", ESP_LOG_NONE); esp_log_level_set("SD_HOST", ESP_LOG_NONE);
@@ -254,10 +261,34 @@ static void lib_task(void *a)
                 card_drop(); miss = 0;
                 rescan();
             }
-        } else miss = 0;
+        } else { miss = 0; if (look_again) { look_again = false; rescan(); } }
         vTaskDelay(pdMS_TO_TICKS(card ? 1500 : 6000));
     }
 }
+/* ================================================================== files */
+void plat_vol_get(int v, vol_t *o)
+{
+    bool c = v == VOL_CARD;
+    *o = (vol_t){ .ready = c ? card != NULL : flash_ok, .writable = c, .root = c ? CARD_DIR : FLASH_DIR, .name = c ? "Memory card" : "Board storage", .problem = c && card_bad };
+    if (o->ready && room[v].ok) { o->measured = true; o->total = room[v].total; o->free = room[v].free; }
+}
+bool plat_vol_hold(int v)
+{
+    if (v == VOL_BOARD) return flash_ok;
+    if (!card_use) return false;
+    xSemaphoreTake(card_use, portMAX_DELAY);
+    if (card) return true;
+    xSemaphoreGive(card_use); return false;
+}
+void plat_vol_let(int v) { if (v == VOL_CARD) xSemaphoreGive(card_use); }
+void plat_vol_measure(int v)                       // called while held
+{
+    uint64_t t, f; int64_t t0 = esp_timer_get_time();
+    if (esp_vfs_fat_info(v == VOL_CARD ? CARD_DIR : FLASH_DIR, &t, &f) != ESP_OK) return;
+    room[v].total = t; room[v].free = f; __sync_synchronize(); room[v].ok = true;
+    ESP_LOGI(TAG, "%s: %llu of %llu KB free, %d ms", v == VOL_CARD ? "card" : "board", f >> 10, t >> 10, (int)((esp_timer_get_time() - t0) / 1000));
+}
+void plat_vol_changed(void) { LOCK; S.scanning = true; UNLOCK; look_again = true; }
 /* ============================================================== for the UI */
 void music_begin(void)
 {
@@ -265,6 +296,7 @@ void music_begin(void)
     ring = heap_caps_calloc(RN, 2, MALLOC_CAP_SPIRAM);
     wake_dec = xSemaphoreCreateBinary(); wake_cov = xSemaphoreCreateBinary();
     if (!lib || !lib2 || !ring) { ESP_LOGE(TAG, "no memory"); return; }
+    card_use = xSemaphoreCreateMutex();
     mx = xSemaphoreCreateMutex();
     xTaskCreatePinnedToCore(snd_task, "sound", 5120, NULL, 15, NULL, 1);
     // These three only read files, which is safe with a stack in the big memory

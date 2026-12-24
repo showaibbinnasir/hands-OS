@@ -14,7 +14,7 @@
 #define AW 848
 #define AH 480
 #define X(n) extern const uint8_t _binary_##n##_jpg_start[], _binary_##n##_jpg_end[];
-X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(boot)
+X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(n5) X(d5) X(boot)
 lv_image_dsc_t art_img[2][NAPP], art_boot;
 
 typedef struct { const uint8_t *p, *end; uint16_t *out; int w, h; } io_t;
@@ -86,5 +86,5 @@ void art_load_boot(void) { load(&art_boot, _binary_boot_jpg_start, _binary_boot_
 void art_load_all(void)
 {
 #define G(t, i, n) load(&art_img[t][i], _binary_##n##_jpg_start, _binary_##n##_jpg_end);
-    G(1, 0, n0) G(0, 0, d0) G(1, 1, n1) G(1, 2, n2) G(1, 3, n3) G(1, 4, n4) G(0, 1, d1) G(0, 2, d2) G(0, 3, d3) G(0, 4, d4)
+    G(1, 0, n0) G(0, 0, d0) G(1, 1, n1) G(1, 2, n2) G(1, 3, n3) G(1, 4, n4) G(1, 5, n5) G(0, 1, d1) G(0, 2, d2) G(0, 3, d3) G(0, 4, d4) G(0, 5, d5)
 }

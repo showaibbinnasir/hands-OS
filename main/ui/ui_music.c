@@ -364,7 +364,7 @@ static void b_songs(lv_obj_t *b)
     }
     mark();
 }
-const page_t PG_MUSIC = { "Music", b_player, NULL, NULL, true }, PG_SONGS = { "Songs", b_songs, NULL, NULL, false };
+const page_t PG_MUSIC = { .title = "Music", .build = b_player, .full = true }, PG_SONGS = { .title = "Songs", .build = b_songs };
 
 /* =========================================================== card in the panel */
 bool mus_has(void) { return M.n > 0 && M.cur >= 0; }

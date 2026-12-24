@@ -1,0 +1,15 @@
+run 7500
+drag 700 200 60 200 200
+run 1500
+shot files-home
+tap 140 427
+run 1500
+shot files
+tap 600 220
+run 1200
+shot files-card
+tap 300 430
+run 900
+tap 300 320
+run 1200
+shot files-photo

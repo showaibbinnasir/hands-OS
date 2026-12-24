@@ -18,6 +18,10 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 | --- | --- | --- |
 | ![Home](docs/music_home.png) | ![Panel](docs/panel.png) | ![Keyboard](docs/wifi.png) |
 
+| Storage | Folders | Pictures |
+| --- | --- | --- |
+| ![Storage](docs/files.png) | ![Folders](docs/files_card.png) | ![Pictures](docs/files_photo.png) |
+
 ## What works
 
 - Start-up animation, home screen with a preview of each app, pull-down panel with brightness and volume
@@ -26,6 +30,7 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 - Weather: a living scene that follows the forecast (a turning sun or moon with its real phase, drifting clouds, rain running down the glass, lightning, snow, fog), with matching sounds made on the board. Hourly and daily forecast, up to six places, °C or °F
 - Games: seven games by [Haider-Ontor](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming), started from the home screen: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Music keeps playing underneath, and saves survive updates
 - Music: plays MP3 files from built-in storage and a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat, a card in the pull-down panel, and the cover and spectrum on the home screen
+- Files: looks through the board's own storage and a FAT32 memory card, which appears as soon as it is put in. Opens folders, pictures (JPG, PNG, BMP), text and songs, and on the card makes folders and renames and deletes files
 
 Photos is a placeholder for now.
 
@@ -44,7 +49,7 @@ Only chip revision 3.0 or newer is supported.
 
 Put MP3 files anywhere on a FAT32 memory card and insert it, even while the board is running. Sound comes out of the speaker connector on the board.
 
-To keep a few songs on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. The folder is ignored by git. Don't publish songs you don't have the rights to.
+To keep a few songs, pictures or text files on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. The folder is ignored by git. Don't publish songs you don't have the rights to.
 
 Version 1.2.0 changed the storage layout, so built-in songs need one flash over USB. The memory card works after an ordinary update too.
 
@@ -79,6 +84,7 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `main/net_wifi.c`, `net_bt.c`, `plat_sys.c` | Wi-Fi, Bluetooth, clock, storage, updates |
 | `main/media`, `plat_music.c` | Finding and decoding songs, covers, speaker and memory card |
 | `main/weather`, `plat_weather.c` | The weather scene, forecast reader and sounds |
+| `main/files`, `ui/ui_files.c` | The file manager |
 | `main/games`, `plat_games.c` | The games, and what gives them the screen, touch, sound and saves |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |

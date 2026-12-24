@@ -219,6 +219,7 @@ static void tick(lv_timer_t *t)
     plat_ev_t e;
     while (plat_poll(&e)) sheets_event(&e);
     if (!page_any()) home_tick();
+    files_tick();
     pages_tick();
     panel_tick();
     if (!s_sleep) upd_tick();

@@ -245,7 +245,7 @@ static void b_weather(lv_obj_t *b)
     plat_scene_run(true);
     if (!beat_t) beat_t = lv_timer_create(beat, 10, NULL);
 }
-const page_t PG_WEATHER = { "Weather", b_weather, NULL, left, true };
+const page_t PG_WEATHER = { .title = "Weather", .build = b_weather, .closed = left, .full = true };
 
 /* ================================================================= places */
 #define PW 684
@@ -303,4 +303,4 @@ static void b_places(lv_obj_t *b)
     lv_obj_t *l = txt(b, "Weather data by Open-Meteo.com (CC BY 4.0). Icons: Meteocons by Bas Milius.", fnt(0, false), T.text2); lv_obj_set_width(l, PW - 20); lv_obj_set_style_pad_top(l, 14, 0);
 }
 static void p_left(void) { asked = false; }
-const page_t PG_PLACES = { "Places", b_places, p_tick, p_left, false };
+const page_t PG_PLACES = { .title = "Places", .build = b_places, .tick = p_tick, .closed = p_left };

@@ -38,17 +38,21 @@ night=[(('#050a24','#0c1f63','#122a86'),('#2f6bff','#18b4ff','#5b3dff','#2f6bff'
        (('#12041c','#3b0f52','#5a1650'),('#ff3d8b','#a63dff','#ff6b57','#7a35ff','#ff4fa3')),
        (('#031518','#07414a','#0a5a57'),('#17d6b0','#2de2e6','#7ef29a','#0fa3b1','#35e0a1')),
        (('#0b1026','#253a78','#7a4a6b'),('#ffb25e','#ff7a59','#6da8ff','#ffd27a','#8f7bff')),
-       (('#120509','#4b0d1c','#2a0d3f'),('#ff3b4e','#ff7a3d','#c02bff','#ff2f6d','#ff9a3d'))]
+       (('#120509','#4b0d1c','#2a0d3f'),('#ff3b4e','#ff7a3d','#c02bff','#ff2f6d','#ff9a3d')),
+       (('#0d0a04','#4a3108','#2b2410'),('#ffc53d','#ff9d2e','#ffe08a','#d98a12','#ffb84d'))]
 day=[(('#e8eefb','#cfdcfb','#a9c2ff'),('#5c8dff','#7cc6ff','#9a86ff','#4f7dff','#8adcff')),
      (('#fbeaf4','#f6cfe6','#e6b2f0'),('#ff77ad','#c07bff','#ff9c8c','#a77bff','#ff8cc4')),
      (('#e5f7f3','#c1ece6','#9adfd6'),('#3fcdb4','#62d9e0','#93e6a8','#3cb8c4','#6fe0b8')),
      (('#f1f4fc','#ffe3c8','#ffc7a0'),('#ffae6b','#ff9a7a','#8db8ff','#ffcf85','#b3a5ff')),
-     (('#fbecec','#f9cdc9','#efb0c4'),('#ff7480','#ffa06b','#d07aff','#ff6f94','#ffb573'))]
-S=[(11,.52,.22,-.35),(23,.55,.26,-.18),(5,.46,.2,-.42),(31,.62,.16,-.22),(47,.5,.27,-.3)]
-for i in range(5):
+     (('#fbecec','#f9cdc9','#efb0c4'),('#ff7480','#ffa06b','#d07aff','#ff6f94','#ffb573')),
+     (('#fdf6e6','#fbe6b4','#f6cf82'),('#ffc94f','#ffad55','#ffe08f','#f0b030','#ffd27a'))]
+S=[(11,.52,.22,-.35),(23,.55,.26,-.18),(5,.46,.2,-.42),(31,.62,.16,-.22),(47,.5,.27,-.3),(63,.56,.21,-.28)]
+import sys
+for i in ([int(a) for a in sys.argv[1:]] or range(6)):          # name one picture to make only that one
     s,cy,am,sl=S[i]
     finish(silk(base(*night[i],.5),night[i][1],s,False,cy,am,5,sl) if 0 else silk(base(*night[i][0],.5),night[i][1],s,False,cy,am,5,sl),f'n{i}.jpg',False)
     finish(silk(base(*day[i][0],.5),day[i][1],s,True,cy,am,5,sl),f'd{i}.jpg',True)
+if sys.argv[1:]: sys.exit()
 # boot backdrop: warm light falling from the top left into deep navy
 img=base('#0b0a12','#0a0d1c','#05070f',.7)
 for ang,wd,st in [(.45,.13,.16),(.74,.10,.13),(1.02,.12,.12),(1.28,.10,.07)]:

@@ -18,11 +18,15 @@ bool page_any(void) { return top > 0; }
 bool page_top(const page_t *pg) { return top > 0 && !busy && st[top - 1].pg == pg; }
 bool page_dark(void) { return top > 0 && st[top - 1].pg->full; }
 #define FULL_BG 0x07090F
-static void back_cb(lv_event_t *e) { (void)e; page_back(); }
+static const char *title_of(const page_t *p) { return p->name ? p->name() : p->title; }
+static void back_cb(lv_event_t *e) { (void)e; if (!busy && top && st[top - 1].pg->up && st[top - 1].pg->up()) return; page_back(); }
+static int swap_y = -1;
 static void fill(ent_t *p, bool animate)
 {
-    const char *prev = p > st ? p[-1].pg->title : "Home";
+    const char *prev = p > st ? title_of(p[-1].pg) : "Home";
     int y = p->body ? lv_obj_get_scroll_y(p->body) : 0;
+    if (p->pg->up_name && p->pg->up_name()) prev = p->pg->up_name();
+    if (swap_y >= 0) { y = swap_y; swap_y = -1; }
     lv_obj_clean(p->root);
     bool full = p->pg->full;
     lv_obj_set_style_bg_color(p->root, COL(full ? FULL_BG : T.bg), 0);
@@ -40,14 +44,15 @@ static void fill(ent_t *p, bool animate)
     lv_obj_set_style_pad_top(b, 4, 0); lv_obj_set_style_pad_bottom(b, 28, 0); lv_obj_set_style_pad_row(b, 8, 0);
     }
     lv_obj_t *h = box(p->root, 0, BAR_H, full ? 300 : SW, 56), *b = p->body;
-    if (!full) { bg(h, T.bg, 0); lv_obj_t *t = txt(h, p->pg->title, fnt(F_SUB, true), T.text); lv_obj_center(t); }
+    if (!full) { bg(h, T.bg, 0); lv_obj_t *t = txt(h, title_of(p->pg), fnt(F_SUB, true), T.text); lv_obj_set_style_max_width(t, 400, 0); lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS); lv_obj_set_style_max_height(t, lv_font_get_line_height(fnt(F_SUB, true)), 0); lv_obj_center(t); }
     uint32_t fg = full ? 0xFFFFFF : T.accent;
     lv_obj_t *k = box(h, 8, 3, LV_SIZE_CONTENT, 50);
     lv_obj_set_style_pad_hor(k, 10, 0); lv_obj_set_style_radius(k, 14, 0);
     lv_obj_set_style_bg_color(k, COL(full ? 0xFFFFFF : T.row_press), LV_STATE_PRESSED); lv_obj_set_style_bg_opa(k, full ? 50 : 255, LV_STATE_PRESSED);
     lv_obj_set_flex_flow(k, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(k, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(k, 4, 0);
-    txt(k, IC_CARET_LEFT, &ic24, fg); txt(k, prev, fnt(F_BODY, false), fg);
+    txt(k, IC_CARET_LEFT, &ic24, fg); lv_obj_t *pl = txt(k, prev, fnt(F_BODY, false), fg);
+    lv_obj_set_style_max_width(pl, full ? 200 : 150, 0); lv_label_set_long_mode(pl, LV_LABEL_LONG_MODE_DOTS); lv_obj_set_style_max_height(pl, lv_font_get_line_height(fnt(F_BODY, false)), 0);
     tap(k, back_cb, NULL);
     lv_obj_set_ext_click_area(k, 8);
     p->stale = false;
@@ -138,6 +143,7 @@ void page_back(void)
     anim(veil, a_grow, 1000, 0, 380, 0, shrunk);
 }
 void page_rebuild(void) { if (top) fill(&st[top - 1], false); }
+void page_swap(int y, bool animate) { if (top) { swap_y = y; fill(&st[top - 1], animate); swap_y = -1; } }
 static void rebuild_async(void *u) { (void)u; ui_refresh_all(); }
 static void refresh_later(void) { plat_cfg_save(); lv_async_call(rebuild_async, NULL); }   // never rebuild from inside a control's own event
 void pages_restyle(void) { page_rebuild(); }
@@ -303,7 +309,7 @@ static void w_pick(lv_event_t *e)
     else sheet_join(W.ap[i].ssid);
 }
 static void w_rescan(lv_event_t *e) { (void)e; plat_wifi_scan(); }
-static lv_obj_t *spinner(lv_obj_t *p, int s)
+lv_obj_t *spinner(lv_obj_t *p, int s)
 {
     lv_obj_t *a = lv_spinner_create(p);
     lv_obj_set_size(a, s, s);
@@ -574,8 +580,8 @@ static void b_version(lv_obj_t *b)
     value(row(g, NULL, 0, "Running for", NULL, NULL, NULL), m, false);
 }
 
-const page_t PG_SETTINGS = { "Settings", b_settings, NULL, NULL, false }, PG_NETWORK = { "Network", b_network, NULL, NULL, false }, PG_WIFI = { "Wi-Fi", b_wifi, t_wifi, NULL, false },
-    PG_BT = { "Bluetooth", b_bt, t_bt, NULL, false }, PG_DISPLAY = { "Display", b_display, NULL, NULL, false }, PG_VERSION = { "Version", b_version, t_version, NULL, false };
+const page_t PG_SETTINGS = { .title = "Settings", .build = b_settings }, PG_NETWORK = { .title = "Network", .build = b_network }, PG_WIFI = { .title = "Wi-Fi", .build = b_wifi, .tick = t_wifi },
+    PG_BT = { .title = "Bluetooth", .build = b_bt, .tick = t_bt }, PG_DISPLAY = { .title = "Display", .build = b_display }, PG_VERSION = { .title = "Version", .build = b_version, .tick = t_version };
 
 /* ================================================================= sheets */
 static lv_obj_t *sh, *sh_name, *sh_pass, *sh_go, *sh_no, *sh_spin;

@@ -20,6 +20,7 @@ static void big_no(void *p) { if (p) BIG_FREE(p); }
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG
 #define STBI_ONLY_JPEG
+#define STBI_ONLY_BMP
 #define STBI_NO_STDIO
 #define STBI_NO_THREAD_LOCALS
 #include "stb_image.h"
@@ -30,11 +31,21 @@ static void big_no(void *p) { if (p) BIG_FREE(p); }
 #define HY 262
 
 typedef struct { uint8_t *px; int w, h; } rgb_t;
-typedef struct { const uint8_t *p, *end; rgb_t *o; } io_t;
+typedef struct { const uint8_t *p, *end; rgb_t *o; int sc; } io_t;           // sc: each side is made 2^sc times smaller while decoding
 static size_t in_cb(JDEC *j, uint8_t *b, size_t n) { io_t *io = j->device; size_t l = io->end - io->p; if (n > l) n = l; if (b) memcpy(b, io->p, n); io->p += n; return n; }
 static int out_cb(JDEC *j, void *bmp, JRECT *r)
 {
     io_t *io = j->device; const uint8_t *s = bmp;
+    if (io->sc) {                         // blocks start at multiples of 8, so every small pixel lies inside one block
+        int sc = io->sc, f = 1 << sc, w = r->right - r->left + 1;
+        for (int y = r->top; y <= r->bottom; y += f) for (int x = r->left; x <= r->right; x += f) {
+            if ((x >> sc) >= io->o->w || (y >> sc) >= io->o->h) continue;
+            uint32_t a = 0, b = 0, c = 0, n = 0;
+            for (int j = y; j < y + f && j <= r->bottom; j++) { const uint8_t *p = s + ((j - r->top) * w + x - r->left) * 3; for (int i = x; i < x + f && i <= r->right; i++, p += 3) { a += p[2]; b += p[1]; c += p[0]; n++; } }
+            uint8_t *d = io->o->px + ((y >> sc) * io->o->w + (x >> sc)) * 3; d[0] = a / n; d[1] = b / n; d[2] = c / n;
+        }
+        return 1;
+    }
     for (int y = r->top; y <= r->bottom; y++) for (int x = r->left; x <= r->right; x++, s += 3)
         if (x < io->o->w && y < io->o->h) { uint8_t *d = io->o->px + (y * io->o->w + x) * 3; d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; }
     return 1;
@@ -57,7 +68,7 @@ static bool decode(const track_t *t, rgb_t *o)
         if (w && jd_prepare(&jd, in_cb, w, 8192, &io) == JDR_OK && jd.width >= 16 && jd.height >= 16) {
             int sc = 0; while (sc < 3 && (jd.width >> (sc + 1)) >= 300 && (jd.height >> (sc + 1)) >= 300) sc++;
             o->w = jd.width >> sc; o->h = jd.height >> sc;
-            if ((uint32_t)o->w * o->h < 4000000 && (o->px = BIG_ALLOC(o->w * o->h * 3))) ok = jd_decomp(&jd, out_cb, sc) == JDR_OK;
+            if ((uint32_t)o->w * o->h < 4000000 && (o->px = BIG_ALLOC(o->w * o->h * 3))) ok = (io.sc = sc, jd_decomp(&jd, out_cb, 0)) == JDR_OK;
         }
         free(w);
     }
@@ -227,4 +238,75 @@ uint32_t *pic_argb(const uint8_t *f, int len, int *w, int *h)
     int n; uint8_t *p = stbi_load_from_memory(f, len, w, h, &n, 4);
     if (p) for (int i = 0; i < *w * *h; i++) { uint8_t r = p[i * 4]; p[i * 4] = p[i * 4 + 2]; p[i * 4 + 2] = r; }
     return (uint32_t *)p;
+}
+/* ---- pictures from files, fitted to the screen ---- */
+static int turn_of(const uint8_t *f, size_t n)              // phones save photos sideways and note which way is up: 1, 3, 6 or 8
+{
+    size_t i = 2;
+    while (i + 4 < n && f[i] == 0xFF && f[i + 1] != 0xDA) {
+        size_t l = f[i + 2] << 8 | f[i + 3];
+        if (f[i + 1] == 0xE1 && l > 16 && i + 2 + l <= n && !memcmp(f + i + 4, "Exif\0\0", 6)) {
+            const uint8_t *t = f + i + 10; size_t m = l - 8; bool le = t[0] == 'I';
+            #define U16(o) ((o) + 2 <= m ? le ? t[o] | t[(o) + 1] << 8 : t[o] << 8 | t[(o) + 1] : 0)
+            size_t d = le ? U16(4) | (size_t)U16(6) << 16 : (size_t)U16(4) << 16 | U16(6); if (d > m) return 1;
+            for (int k = 0, c = U16(d); k < c && d + 2 + k * 12 + 12 <= m; k++) if (U16(d + 2 + k * 12) == 0x112) return U16(d + 2 + k * 12 + 8);
+            return 1;
+        }
+        i += 2 + l;
+    }
+    return 1;
+}
+bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
+{
+    FILE *h = fopen(path, "rb"); if (!h) return false;
+    fseek(h, 0, SEEK_END); long len = ftell(h); fseek(h, 0, SEEK_SET);
+    uint8_t *f = len >= 16 && len <= 8000000 ? BIG_ALLOC(len) : NULL; long got = 0; rgb_t o = { 0 }; bool ok = false; int turn = 1;
+    while (f && got < len) { size_t w = len - got, k = fread(f + got, 1, w > 16384 ? 16384 : w, h); if (!k) break; got += k; }
+    fclose(h);
+    if (!f || got != len) { if (f) BIG_FREE(f); return false; }
+    if (f[0] == 0xFF && f[1] == 0xD8) {
+        turn = turn_of(f, len);
+        void *w = malloc(8192); JDEC jd; io_t io = { f, f + len, &o };
+        if (w && jd_prepare(&jd, in_cb, w, 8192, &io) == JDR_OK && jd.width && jd.height) {
+            bool side = turn >= 5; int aw = side ? SH : SW, ah = side ? SW : SH, sc = 0;
+            while (sc < 3 && ((jd.width >> (sc + 1)) >= aw || (jd.height >> (sc + 1)) >= ah)) sc++;         // never smaller than it will be shown
+            *rw = side ? jd.height : jd.width; *rh = side ? jd.width : jd.height;
+            o.w = jd.width >> sc; o.h = jd.height >> sc;
+            if (o.w && o.h && (uint32_t)o.w * o.h <= 2600000 && (o.px = BIG_ALLOC(o.w * o.h * 3))) ok = (io.sc = sc, jd_decomp(&jd, out_cb, 0)) == JDR_OK;
+        }
+        free(w);
+    }
+    if (!ok) {
+        int w, hh, n; if (o.px) { BIG_FREE(o.px); o.px = NULL; }
+        if (stbi_info_from_memory(f, len, &w, &hh, &n) && w > 0 && hh > 0 && w <= 6000 && hh <= 6000 && w * hh <= 2300000 && (o.px = stbi_load_from_memory(f, len, &w, &hh, &n, 3))) { o.w = w; o.h = hh; ok = true; *rw = turn >= 5 ? hh : w; *rh = turn >= 5 ? w : hh; }
+    }
+    BIG_FREE(f);
+    if (ok) {
+        bool side = turn >= 5; int sw = side ? o.h : o.w, sh = side ? o.w : o.h, w = SW, hh = SW * sh / sw; if (hh > SH) { hh = SH; w = SH * sw / sh; }
+        if (w > sw * 3 || hh > sh * 3) { w = sw * 3; hh = sh * 3; }                                       // tiny pictures stay small instead of turning to mush
+        if (w < 1) w = 1;
+        if (hh < 1) hh = 1;
+        int bw = side ? hh : w, bh = side ? w : hh; uint8_t *b = BIG_ALLOC(bw * bh * 3);
+        if (b) {
+            if (bw <= o.w) shrink(&o, 0, 0, o.w, o.h, b, bw, bh);
+            else for (int y = 0; y < bh; y++) {                                                            // small picture: soft enlargement
+                int fy = LV_CLAMP(0, (int)(((int64_t)(2 * y + 1) * o.h * 128) / bh) - 128, (o.h - 1) * 256), y0 = fy >> 8, y1 = LV_MIN(y0 + 1, o.h - 1); fy &= 255;
+                for (int x = 0; x < bw; x++) {
+                    int fx = LV_CLAMP(0, (int)(((int64_t)(2 * x + 1) * o.w * 128) / bw) - 128, (o.w - 1) * 256), x0 = fx >> 8, x1 = LV_MIN(x0 + 1, o.w - 1); fx &= 255;
+                    for (int c = 0; c < 3; c++) b[(y * bw + x) * 3 + c] = ((o.px[(y0 * o.w + x0) * 3 + c] * (256 - fx) + o.px[(y0 * o.w + x1) * 3 + c] * fx) * (256 - fy) + (o.px[(y1 * o.w + x0) * 3 + c] * (256 - fx) + o.px[(y1 * o.w + x1) * 3 + c] * fx) * fy) >> 16;
+                }
+            }
+            static const uint8_t D[4][4] = { {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5} };
+            memset(out, 0, SW * SH * 2); int x0 = (SW - w) / 2, y0 = (SH - hh) / 2;
+            for (int y = 0; y < hh; y++) for (int x = 0; x < w; x++) {
+                int u = x, v = y, t = LV_CLAMP(0, 160 - y - y0, 80), lit = 256 - t * 180 / 80;           // darker towards the top, where the name and the status bar are
+                if (turn == 3) { u = bw - 1 - x; v = bh - 1 - y; } else if (turn == 6 || turn == 5) { u = y; v = bh - 1 - x; } else if (turn == 8 || turn == 7) { u = bw - 1 - y; v = x; }
+                const uint8_t *p = b + (v * bw + u) * 3; int q = D[y & 3][x & 3], r = (p[0] * lit >> 8) + q / 2, g = (p[1] * lit >> 8) + q / 4, l = (p[2] * lit >> 8) + q / 2;
+                out[(y + y0) * SW + x + x0] = (r > 255 ? 255 : r) >> 3 << 11 | (g > 255 ? 255 : g) >> 2 << 5 | (l > 255 ? 255 : l) >> 3;
+            }
+            BIG_FREE(b);
+        } else ok = false;
+    }
+    if (o.px) BIG_FREE(o.px);
+    return ok;
 }

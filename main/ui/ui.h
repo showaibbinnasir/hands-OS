@@ -6,7 +6,7 @@
 #define SW 800
 #define SH 480
 #define BAR_H 38
-#define NAPP 5
+#define NAPP 6
 
 typedef struct {
     uint32_t bg, row, row_press, line, text, text2, accent, on_accent, danger, ok, panel, key, key2, key_press, field, card;
@@ -64,12 +64,15 @@ bool home_dark(void);                   // a picture of a game is behind everyth
 void ui_game_on(void);                  // called when a game has the screen: gives memory back
 void panel_create(void); void panel_restyle(void); void panel_tick(void); void bar_show(bool on); void panel_close(void);
 
-typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full; } page_t;     // full: dark, edge to edge, draws its own content
-extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES;
+typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full;
+    bool (*up)(void);                   // Back was pressed: true if the page itself went one step up
+    const char *(*name)(void), *(*up_name)(void); } page_t;     // full: dark, edge to edge, draws its own content; name, up_name: titles that change
+extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES, PG_FILES, PG_FOLDER, PG_PICTURE, PG_TEXT;
 void page_open(const page_t *pg);       // from home: grows out of the tile; deeper: slides in
 void page_deep(const page_t *const *chain, int n);
 void page_back(void);
 void page_rebuild(void);
+void page_swap(int y, bool animate);     // new content in the same page, scrolled to y
 bool page_any(void);
 bool page_top(const page_t *pg);        // is this page the one in front?
 bool page_dark(void);
@@ -85,11 +88,15 @@ bool mus_hero_show(bool on); void mus_home(char *b, size_t n);
 bool wx_home(char *b, size_t n);
 bool panel_open(void); void bar_style(void); bool ui_asleep(void);
 
+/* files */
+void files_tick(void); void files_home(char *b, size_t n);
+lv_obj_t *spinner(lv_obj_t *p, int s);
+
 /* art */
 extern lv_image_dsc_t art_img[2][NAPP], art_boot, art_game[];
 void art_slide(lv_image_dsc_t *d, const uint8_t *a, const uint8_t *e); void art_slide_free(lv_image_dsc_t *d); void art_cards(void *u);    // slow: call from a worker
 void art_load_boot(void);
 void art_load_all(void);                // slow: call from a worker
-extern const lv_image_dsc_t app_icon_0, app_icon_1, app_icon_2, app_icon_3, app_icon_4, spr_dot_s, spr_dot_m, spr_dot_l, spr_glow;
+extern const lv_image_dsc_t app_icon_0, app_icon_1, app_icon_2, app_icon_3, app_icon_4, app_icon_5, spr_dot_s, spr_dot_m, spr_dot_l, spr_glow;
 
 const char *wifi_icon(int rssi);

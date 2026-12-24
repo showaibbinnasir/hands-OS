@@ -1,4 +1,4 @@
-// Stand-ins for running a game while trying the screens on a PC (tools/games plays the real ones).
+// Stand-ins for running a game while trying the screens on a PC (tools/sim/games plays the real ones).
 #include "../../main/games.h"
 #include <stdio.h>
 #include <stdlib.h>

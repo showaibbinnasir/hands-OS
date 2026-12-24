@@ -16,8 +16,9 @@ static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Photos", "Coming in a later version", 0x2FCFB0, 0x0D6E7A },
     { "Weather", "Forecast for anywhere", 0xFFA85C, 0xC4553F },
     { "Games", "Seven games", 0xF2505A, 0x7E1F6E },
+    { "Files", "Board storage and memory card", 0xFFC247, 0xB5651D },
 };
-static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4 };
+static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4, &app_icon_5 };
 static lv_obj_t *art_a, *art_b, *tile[NAPP], *icon[NAPP], *ring, *name_, *title, *line_, *open_, *cards, *card[3], *val[3];
 static int pos, focus, shown = -1;       // pos: scroll position, 1000 per app
 static lv_timer_t *art_t;
@@ -43,8 +44,8 @@ static void place(void)
         lv_obj_set_pos(tile[i], xx, Y0);
         lv_obj_set_size(tile[i], s, s);
         lv_obj_set_style_radius(tile[i], 16 + (int)(8 * near), 0);
-        lv_image_set_scale(icon[i], 256 * s * 58 / (100 * 72));
-        lv_obj_set_pos(icon[i], (s - 72) / 2, (s - 72) / 2);
+        lv_image_set_scale(icon[i], 256 * s / BIG);            // the pictures are made for the big tile
+        lv_obj_set_pos(icon[i], (s - 66) / 2, (s - 66) / 2);
     }
     // the ring hugs whichever tile is closest and fades while travelling between two
     float away = fabsf(p - lroundf(p)) * 2;
@@ -76,6 +77,7 @@ static void music_line(void)
     if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b);
 }
 static void wx_line(void) { char b[96]; wx_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
+static void files_line(void) { char b[96]; files_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void show_hero(int i)
 {
     shown = i;
@@ -85,9 +87,10 @@ static void show_hero(int i)
     lv_label_set_text(line_, APP[i].line);
     if (i == 1) music_line(); else mus_hero_show(false);
     if (i == 3) wx_line();
+    if (i == 5) files_line();
     if (i == 4) games_text();
     games_on(i == 4);
-    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i > 1 && i != 3);
+    lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i == 2 || i == 4);
     lv_obj_set_flag(cards, LV_OBJ_FLAG_HIDDEN, i != 0);
     lv_obj_set_width(line_, i == 4 ? 460 : 280);
     anim(name_, a_opa, 0, 255, 260, 60, NULL);
@@ -203,6 +206,7 @@ static void launch(void)
     else if (focus == 1) page_open(&PG_MUSIC);
     else if (focus == 3) page_open(&PG_WEATHER);
     else if (focus == 4) play(sl.now < 0 ? 0 : sl.now);
+    else if (focus == 5) page_open(&PG_FILES);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -332,7 +336,7 @@ void home_tick(void)
     if (!have && art_game[NGAME - 1].header.magic) { have = true; for (int i = 0; i < NGAME; i++) lv_image_set_src(lv_obj_get_child(gc[i], 0), &art_game[i]); }
     if (focus == 4 && !cover) slides();
     if (++n % 4) return;
-    if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 3) wx_line(); }
+    if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 3) wx_line(); else if (focus == 5) files_line(); }
 void home_enter(void)
 {
     home_art_theme();
