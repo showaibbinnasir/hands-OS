@@ -1,0 +1,16 @@
+# The games' own variables live in the big memory; the small fast one is needed for Wi-Fi and drawing.
+[scheme:games_big]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:games]
+archive: libmain.a
+entries:
+    td (games_big)
+    cricket (games_big)
+    fighter (games_big)
+    shooter (games_big)
+    jungle (games_big)
+    chess (games_big)
+    ttt (games_big)

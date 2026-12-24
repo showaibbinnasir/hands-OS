@@ -40,6 +40,7 @@ void plat_wx_remove(int i);
 void plat_wx_search(const char *what);
 int  plat_wx_found(wx_place_t *o, uint32_t *rev);                   // -1 searching, -2 failed, else how many
 void plat_scene_run(bool on);
+void plat_scene_free(void);                                         // gives the memory for the picture back; it returns when needed
 const uint16_t *plat_scene_frame(void);                             // a newly finished picture, or NULL; the one handed out before may now be reused
 /* safe to call from the screen side while the picture is being drawn elsewhere */
 void scene_ask(const look_t *l, bool now); void scene_ask_spin(float px); void scene_ask_release(void); void scene_asked(void);

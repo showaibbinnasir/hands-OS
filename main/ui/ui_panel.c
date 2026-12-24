@@ -162,7 +162,7 @@ void panel_tick(void)
 void bar_style(void)
 {
     if (!bar) return;
-    bool light = T.night || page_dark();
+    bool light = T.night || page_dark() || home_dark();
     uint32_t w = light ? 0xFFFFFF : 0x111828;
     lv_obj_set_style_text_color(b_time, COL(w), 0); lv_obj_set_style_text_color(b_icons, COL(w), 0);
     lv_obj_set_style_text_color(b_date, COL(cfg.contrast == 2 ? w : light ? 0xB9C3D8 : 0x465066), 0);

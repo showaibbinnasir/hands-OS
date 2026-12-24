@@ -62,3 +62,5 @@ CONFIG_LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED=n
 # Songs: long file names on the memory card and in built-in storage
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_API_ENCODING_UTF_8=y
+# The games keep their own variables in the big memory
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y

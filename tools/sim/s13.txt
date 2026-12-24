@@ -1,0 +1,38 @@
+run 9000
+tap 482 96
+run 250
+shot g0
+run 1700
+shot g1
+run 5700
+shot g2
+run 11200
+shot g3
+drag 700 380 250 380 180
+run 1200
+shot g4
+run 11000
+shot g5
+drag 400 4 400 380 200
+run 900
+shot g6
+drag 400 470 400 40 200
+run 900
+tap 330 380
+run 500
+shot g7
+run 3000
+shot g8
+tap 100 110
+run 2500
+drag 300 250 520 250 150
+run 1500
+shot g9
+cfg 2 0
+run 500
+tap 190 96
+run 1800
+shot g10
+tap 10 100
+run 1500
+shot g11

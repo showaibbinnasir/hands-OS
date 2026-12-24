@@ -4,7 +4,7 @@ name: Firmware
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "licenses/**", "tools/art/**", "tools/sim/**"]
+    paths-ignore: ["**.md", "docs/**", "licenses/**", "tools/art/**", "tools/sim/**", "tools/games/**"]
   workflow_dispatch:
     inputs:
       notes:

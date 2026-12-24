@@ -14,6 +14,7 @@ typedef struct {
 #define SPY 186
 #define SPR 104
 bool scene_init(void);                         // slow: unpacks the artwork
+void scene_free(void);
 void scene_set(const look_t *l, bool at_once);
 void scene_spin(float px);                     // finger moved this far across the sphere
 void scene_let_go(void);

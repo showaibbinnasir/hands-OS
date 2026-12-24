@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "../games.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,12 +15,14 @@ static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Music", "Plays MP3 files", 0xF0508E, 0x7A2BC4 },
     { "Photos", "Coming in a later version", 0x2FCFB0, 0x0D6E7A },
     { "Weather", "Forecast for anywhere", 0xFFA85C, 0xC4553F },
-    { "Games", "Coming in a later version", 0xF2505A, 0x7E1F6E },
+    { "Games", "Seven games", 0xF2505A, 0x7E1F6E },
 };
 static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4 };
 static lv_obj_t *art_a, *art_b, *tile[NAPP], *icon[NAPP], *ring, *name_, *title, *line_, *open_, *cards, *card[3], *val[3];
 static int pos, focus, shown = -1;       // pos: scroll position, 1000 per app
 static lv_timer_t *art_t;
+static lv_obj_t *row, *gc[NGAME]; static bool dark;
+static void games_text(void); static void games_on(bool on);
 static bool hero;
 static int moved;                         // the current touch turned into a drag
 
@@ -82,8 +85,11 @@ static void show_hero(int i)
     lv_label_set_text(line_, APP[i].line);
     if (i == 1) music_line(); else mus_hero_show(false);
     if (i == 3) wx_line();
+    if (i == 4) games_text();
+    games_on(i == 4);
     lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i > 1 && i != 3);
     lv_obj_set_flag(cards, LV_OBJ_FLAG_HIDDEN, i != 0);
+    lv_obj_set_width(line_, i == 4 ? 460 : 280);
     anim(name_, a_opa, 0, 255, 260, 60, NULL);
     anim(name_, a_tx, -10, 0, 320, 60, NULL);
     for (int k = 0; k < 3; k++) {
@@ -94,19 +100,26 @@ static void show_hero(int i)
     }
     if (i == 0) card_vals();
 }
-static void art_done(lv_anim_t *a) { (void)a; lv_image_set_src(art_a, lv_image_get_src(art_b)); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); }
+/* ---- pictures of the games take turns behind the row ---- */
+#define SHOW_MS 5200
+static struct { lv_image_dsc_t d[2]; int now, slot, want; volatile bool busy, done; uint32_t since; } sl = { .now = -1 };        // now: the game whose picture is in d[slot]
+static bool is_slide(const void *s) { return s == &sl.d[0] || s == &sl.d[1]; }
+static const lv_image_dsc_t *backdrop(void) { return focus == 4 && sl.now >= 0 ? &sl.d[sl.slot] : &art_img[T.night][focus]; }
+static void put(lv_obj_t *o, const void *s) { lv_image_set_src(o, s); lv_obj_set_x(o, is_slide(s) ? 0 : -28); }
+static void art_done(lv_anim_t *a) { (void)a; put(art_a, lv_image_get_src(art_b)); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); }
 static void a_iopa(void *o, int32_t v) { lv_obj_set_style_image_opa(o, v, 0); }
 static void art_go(lv_timer_t *t)
 {
     (void)t;
     art_t = NULL;
-    const lv_image_dsc_t *n = &art_img[T.night][focus];
-    if (!lv_obj_has_flag(art_b, LV_OBJ_FLAG_HIDDEN)) { lv_anim_delete(art_b, NULL); lv_image_set_src(art_a, lv_image_get_src(art_b)); }
+    const lv_image_dsc_t *n = backdrop();
+    if (!lv_obj_has_flag(art_b, LV_OBJ_FLAG_HIDDEN)) { lv_anim_delete(art_b, NULL); put(art_a, lv_image_get_src(art_b)); }
     if (lv_image_get_src(art_a) == n) { lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); return; }
-    lv_image_set_src(art_b, n);
+    put(art_b, n);
     lv_obj_remove_flag(art_b, LV_OBJ_FLAG_HIDDEN);
-    anim(art_b, a_iopa, 0, 255, 480, 0, art_done);
-    anim(art_b, a_x, -6, -28, 620, 0, NULL);
+    if (is_slide(n)) anim(art_b, a_iopa, 0, 255, 900, 0, art_done);
+    else { anim(art_b, a_iopa, 0, 255, 480, 0, art_done); anim(art_b, a_x, -6, -28, 620, 0, NULL); }
+    if (dark != is_slide(n)) { dark = is_slide(n); home_restyle(); bar_style(); }
 }
 static void set_focus(int i)
 {
@@ -125,11 +138,71 @@ static void settle(int i)
     anim(&pos, a_pos, pos, i * 1000, 420, 0, NULL);
     set_focus(i);
 }
+static void slide_job(void *u) { (void)u; art_slide(&sl.d[!sl.slot], GAME[sl.want].pic, GAME[sl.want].pic_end); __sync_synchronize(); sl.done = true; }
+static void slide_get(int i) { if (sl.busy) return; sl.busy = true; sl.done = false; sl.want = i; plat_work(slide_job, NULL); }
+static void games_text(void)
+{
+    int g = sl.now < 0 ? 0 : sl.now;
+    lv_label_set_text(title, sl.now < 0 ? "Games" : GAME[g].name); lv_label_set_text(line_, sl.now < 0 ? "Seven games" : GAME[g].line);
+    lv_obj_set_style_text_font(title, fnt(F_BIG, true), 0);
+    for (int i = 0; i < NGAME; i++) lv_obj_set_style_border_opa(gc[i], i == sl.now ? 255 : 0, 0);
+}
+static void slides(void)                     // several times a second while Games is in front
+{
+    static uint32_t held;        // when a finger was last down
+    if (sl.busy && sl.done) {
+        sl.busy = false;
+        if (sl.d[!sl.slot].data) { bool same = sl.now == sl.want; sl.slot = !sl.slot; sl.now = sl.want; sl.since = lv_tick_get(); art_go(NULL); games_text(); if (lv_tick_elaps(held) > 4000) lv_obj_scroll_to_view(lv_obj_get_parent(gc[sl.now]), LV_ANIM_ON); if (!same) for (int k = 0; k < 2; k++) { lv_obj_t *o = k ? line_ : title; anim(o, a_ty, 14, 0, 420, k * 50, NULL); anim(o, a_opa, 0, 255, 320, k * 50, NULL); } }
+        return;
+    }
+    if (lv_indev_get_state(lv_indev_get_next(NULL)) == LV_INDEV_STATE_PRESSED || panel_open()) held = lv_tick_get();
+    if (sl.now < 0) slide_get(0);
+    else if (lv_tick_elaps(sl.since) > SHOW_MS && lv_tick_elaps(held) > 1500 && lv_obj_has_flag(art_b, LV_OBJ_FLAG_HIDDEN)) slide_get((sl.now + 1) % NGAME);
+}
+static void games_on(bool on)
+{
+    if (on == !lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_set_flag(row, LV_OBJ_FLAG_HIDDEN, !on);
+    sl.since = lv_tick_get();
+    if (on) for (int i = 0; i < NGAME && i < 5; i++) { anim(gc[i], a_tx, 60, 0, 520, 90 + i * 55, NULL); anim(gc[i], a_opa, 0, 255, 340, 90 + i * 55, NULL); }
+}
+/* ---- into a game and back ---- */
+static lv_obj_t *cover; static int g_play;
+static void cover_gone(lv_anim_t *a) { lv_obj_delete(a->var); cover = NULL; }
+static void game_watch(lv_timer_t *t)       // the screens stand still while a game runs, so this first happens when it is over
+{
+    if (plat_game_running()) return;
+    lv_timer_delete(t);
+    lv_display_trigger_activity(NULL);
+    if (plat_game_problem()) toast(IC_WARNING_CIRCLE, T.danger, plat_game_problem());
+    if (cover) anim(cover, a_opa, 255, 0, 320, 60, cover_gone);
+}
+static void game_go(lv_timer_t *t) { (void)t; plat_game_start(g_play); lv_timer_create(game_watch, 60, NULL); }
+static void covered(lv_anim_t *a) { (void)a; lv_timer_set_repeat_count(lv_timer_create(game_go, 80, NULL), 1); }
+static void play(int i)
+{
+    if (cover) return;
+    g_play = i;
+    cover = box(lv_layer_top(), 0, 0, SW, SH); bg(cover, 0x05070C, 0); lv_obj_add_flag(cover, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *l = txt(cover, GAME[i].name, fnt(F_HEAD, true), 0xFFFFFF); lv_obj_align(l, LV_ALIGN_CENTER, 0, -14);
+    l = txt(cover, "Loading", fnt(F_BODY, false), 0x9AA5BC); lv_obj_align(l, LV_ALIGN_CENTER, 0, 24);
+    anim(cover, a_opa, 0, 255, 220, 0, covered);
+}
+void ui_game_on(void)
+{
+    sl.now = -1; dark = false;
+    lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); put(art_b, &art_img[T.night][focus]); put(art_a, &art_img[T.night][focus]);
+    if (!sl.busy) for (int k = 0; k < 2; k++) art_slide_free(&sl.d[k]);
+    home_restyle(); bar_style(); if (focus == 4) games_text();
+}
+bool home_dark(void) { return dark && !page_any(); }
+static void game_cb(lv_event_t *e) { play((intptr_t)lv_event_get_user_data(e)); }
 static void launch(void)
 {
     if (focus == 0) page_open(&PG_SETTINGS);
     else if (focus == 1) page_open(&PG_MUSIC);
     else if (focus == 3) page_open(&PG_WEATHER);
+    else if (focus == 4) play(sl.now < 0 ? 0 : sl.now);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -211,19 +284,31 @@ void home_create(void)
         val[i] = txt(c, "", fnt(F_CAP, false), 0); lv_obj_align(val[i], LV_ALIGN_BOTTOM_LEFT, 0, 0);
         lv_obj_set_width(val[i], 104); lv_label_set_long_mode(val[i], LV_LABEL_LONG_MODE_DOTS); lv_obj_set_height(val[i], lv_font_get_line_height(fnt(F_CAP, false)));
     }
+    row = box(h, 0, 334, SW, 140);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN); lv_obj_remove_flag(row, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_scroll_dir(row, LV_DIR_HOR); lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF); lv_obj_set_style_pad_right(row, X0, 0);
+    for (int i = 0; i < NGAME; i++) {
+        lv_obj_t *c = gc[i] = box(row, X0 - 6 + i * 184, 0, 180, 140);
+        lv_obj_t *r = box(c, 0, 0, 180, 108); lv_obj_t *m = lv_image_create(r); lv_obj_set_pos(m, 6, 6);
+        gc[i] = r; lv_obj_set_style_border_width(r, 3, 0); lv_obj_set_style_radius(r, 21, 0); lv_obj_set_style_border_opa(r, 0, 0);
+        txt(c, GAME[i].name, fnt(F_CAP, true), 0xFFFFFF); lv_obj_align(lv_obj_get_child(c, 1), LV_ALIGN_TOP_LEFT, 10, 110);
+        lv_obj_set_style_opa(c, 170, LV_STATE_PRESSED);
+        tap(c, game_cb, (void *)(intptr_t)i);
+    }
     home_restyle();
     place();
 }
 void home_restyle(void)
 {
-    uint32_t w = T.night ? 0xFFFFFF : 0x111828;
+    bool nt = T.night || dark; uint32_t w = nt ? 0xFFFFFF : 0x111828;
+    for (int i = 0; i < NGAME; i++) { lv_obj_set_style_border_color(gc[i], lv_color_white(), 0); lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_parent(gc[i]), 1), COL(w), 0); lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_parent(gc[i]), 1), fnt(LV_MIN(F_CAP, F_CAP + 2 - cfg.text_size), true), 0); }
     lv_obj_set_style_border_color(ring, COL(w), 0);
     lv_obj_set_style_text_color(name_, COL(w), 0); lv_obj_set_style_text_font(name_, fnt(F_SUB, false), 0);
     lv_obj_set_pos(name_, X0 + BIG + GAP + 4, Y0 + SM + 10);
-    lv_obj_set_style_text_color(title, COL(w), 0); lv_obj_set_style_text_font(title, fnt(hero ? F_BIG : F_HUGE, true), 0);
+    lv_obj_set_style_text_color(title, COL(w), 0); lv_obj_set_style_text_font(title, fnt(hero || focus == 4 ? F_BIG : F_HUGE, true), 0);
     lv_obj_set_pos(title, X0, 296 - lv_font_get_line_height(fnt(F_HUGE, true)));
-    lv_obj_set_style_text_color(line_, COL(cfg.contrast == 2 ? w : T.night ? 0xC3CDE2 : 0x3C475C), 0); lv_obj_set_style_text_font(line_, fnt(F_BODY, false), 0);
-    lv_obj_set_width(line_, 280); lv_obj_set_pos(line_, X0, 304);
+    lv_obj_set_style_text_color(line_, COL(cfg.contrast == 2 ? w : nt ? 0xC3CDE2 : 0x3C475C), 0); lv_obj_set_style_text_font(line_, fnt(F_BODY, false), 0);
+    lv_obj_set_width(line_, focus == 4 ? 460 : 280); lv_obj_set_pos(line_, X0, 304);
     lv_obj_t *l = lv_obj_get_child(open_, 0);
     bg(open_, w, 27);
     lv_obj_set_style_bg_color(open_, COL(T.accent), LV_STATE_PRESSED);
@@ -239,8 +324,15 @@ void home_restyle(void)
     }
     card_vals();
 }
-void home_art_theme(void) { lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); lv_image_set_src(art_a, &art_img[T.night][focus]); }
-void home_tick(void) { static int n; if (++n % 4) return; if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 3) wx_line(); }
+void home_art_theme(void) { lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); const lv_image_dsc_t *n = backdrop(); put(art_a, n); if (dark != is_slide(n)) { dark = is_slide(n); home_restyle(); bar_style(); } }
+void home_tick(void)
+{
+    static int n; static bool have, asked;
+    if (!asked) { asked = true; plat_work(art_cards, NULL); }
+    if (!have && art_game[NGAME - 1].header.magic) { have = true; for (int i = 0; i < NGAME; i++) lv_image_set_src(lv_obj_get_child(gc[i], 0), &art_game[i]); }
+    if (focus == 4 && !cover) slides();
+    if (++n % 4) return;
+    if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 3) wx_line(); }
 void home_enter(void)
 {
     home_art_theme();

@@ -5,7 +5,7 @@
 #include <time.h>
 
 #define OS_NAME    "hands OS"
-#define OS_VERSION "1.3.0"           // the only place the version is written; the build reads it from here
+#define OS_VERSION "1.4.0"           // the only place the version is written; the build reads it from here
 // The newest release always answers at this address
 #define OS_UPDATE_URL "https://github.com/showaibbinnasir/hands-OS/releases/latest/download/update.json"
 

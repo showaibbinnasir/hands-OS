@@ -21,7 +21,7 @@ static uint16_t *sky[2]; static int sk; static float skf = 1;           // two s
 static look_t L, T, N; static bool ready, any; static int paint_y = H + 1;     // N: the look whose sky is being painted, a few rows per picture
 static int c0, c1 = H;                                                  // rows being drawn now: work goes in strips small enough for the fast cache
 static float t_all, rot, vrot, held, flash; static bool holding;
-static int wet_fill;
+static int wet_fill; static float moon_was = -1; static uint32_t rq_seen;
 static float shine[3], shade[3];                                        // cloud colours, eased
 
 static float rnd(void) { static uint32_t s = 0x1234567; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s & 0xFFFFFF) / 16777216.f; }
@@ -55,11 +55,12 @@ bool scene_init(void)
 {
     if (ready) return true;
     int w, h;
-    if (!load(&ca, _binary_w_cloud_a_jpg_start, _binary_w_cloud_a_jpg_end - _binary_w_cloud_a_jpg_start) || !load(&cb, _binary_w_cloud_b_jpg_start, _binary_w_cloud_b_jpg_end - _binary_w_cloud_b_jpg_start) || !load(&band, _binary_w_band_jpg_start, _binary_w_band_jpg_end - _binary_w_band_jpg_start)) return false;
-    moon = GET(pic_gray, w_moon_jpg, &mw, &mh); sun = GET(pic_gray, w_sun_jpg, &w, &h);
-    wx_icons = GET(pic_argb, w_icons_png, &w, &h); wx_icon_n = w / WXI;
-    sp = BIG_ALLOC(sizeof(sp_t) * 4 * SPR * SPR);
-    for (int i = 0; i < 2; i++) sky[i] = BIG_ALLOC(W * H * 2);
+    #define LOAD(t_, n) (t_.t || load(&t_, _binary_##n##_start, _binary_##n##_end - _binary_##n##_start))
+    if (!LOAD(ca, w_cloud_a_jpg) || !LOAD(cb, w_cloud_b_jpg) || !LOAD(band, w_band_jpg)) return false;
+    if (!moon) moon = GET(pic_gray, w_moon_jpg, &mw, &mh); if (!sun) sun = GET(pic_gray, w_sun_jpg, &w, &h);
+    if (!wx_icons) { wx_icons = GET(pic_argb, w_icons_png, &w, &h); wx_icon_n = w / WXI; }
+    if (!sp) sp = BIG_ALLOC(sizeof(sp_t) * 4 * SPR * SPR);
+    for (int i = 0; i < 2; i++) if (!sky[i]) sky[i] = BIG_ALLOC(W * H * 2);
     if (!moon || !sun || !wx_icons || !sp || !sky[0] || !sky[1]) return false;
     for (int y = 0, i = 0; y < 2 * SPR; y++) for (int x = 0; x < 2 * SPR; x++, i++) {
         float X = (x + .5f - SPR) / SPR, Y = (y + .5f - SPR) / SPR, r = sqrtf(X * X + Y * Y), e = (1 - r) * SPR + .5f;
@@ -70,6 +71,7 @@ bool scene_init(void)
     ready = true;
     return true;
 }
+void scene_free(void) { ready = any = false; for (int i = 0; i < 2; i++) { BIG_FREE(sky[i]); sky[i] = NULL; } BIG_FREE(sp); sp = NULL; moon_was = -1; paint_y = H + 1; rq_seen = 0; }
 /* -------------------------------------------------------------------- sky -- */
 typedef struct { uint32_t a, b, c, hi, lo; } pal_t;                      // top, middle, bottom, cloud light, cloud shadow
 static const pal_t DAY[6] = {
@@ -113,7 +115,7 @@ static void paint(uint16_t *o, const look_t *l, int y0, int y1)
         }
     }
 }
-static void moonlight(void) { static float was = -1; if (T.night && was != T.phase) { was = T.phase; light_moon(was); } }
+static void moonlight(void) { if (T.night && moon_was != T.phase) { moon_was = T.phase; light_moon(moon_was); } }
 void scene_set(const look_t *l, bool now)
 {
     if (!ready || (any && !memcmp(l, paint_y <= H ? &N : &T, sizeof T))) return;
@@ -356,7 +358,7 @@ void scene_step(uint16_t *o, float dt)
     if (L.rain > .03f || nd) wet(o, dt);
 }
 /* requests from the screen side. The screen never waits: the drawing side copies them and tries again if it caught one half written. */
-static struct { look_t l; bool now, held; float px; } rq; static volatile uint32_t rq_n; static float px_done; static uint32_t rq_seen; static bool was_held;
+static struct { look_t l; bool now, held; float px; } rq; static volatile uint32_t rq_n; static float px_done; static bool was_held;
 #define RQ(x) do { rq_n++; __sync_synchronize(); x; __sync_synchronize(); rq_n++; } while (0)
 void scene_ask(const look_t *l, bool now) { RQ(rq.l = *l; rq.now = now); }
 void scene_ask_spin(float px) { RQ(rq.px += px; rq.held = true); }

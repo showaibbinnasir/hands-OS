@@ -137,15 +137,23 @@ void plat_wx_search(const char *w)
 int plat_wx_found(wx_place_t *o, uint32_t *rev) { if (!mx) { *rev = 0; return 0; } LOCK; int n = n_found; if (n > 0 && o) memcpy(o, found, sizeof *o * n); *rev = found_rev; UNLOCK; return n; }
 
 /* ---- the scene: drawn into one picture while the screen shows the other ---- */
-static uint16_t *pic[2]; static int back; static volatile bool on_, ready; static SemaphoreHandle_t go;
+static uint16_t *pic[2]; static int back; static volatile bool on_, ready, drop_, bare = true; static SemaphoreHandle_t go;
+static bool make(void)
+{
+    bool ok = scene_init();
+    for (int i = 0; i < 2 && ok; i++) if (!pic[i]) ok = (pic[i] = heap_caps_aligned_calloc(64, 1, 800 * 480 * 2, MALLOC_CAP_SPIRAM)) != NULL;
+    bare = false;
+    return ok;
+}
 static void scene_task(void *a)             // stays around once started; its stack is in the big memory, unpacking the artwork needs a lot
 {
     int64_t t = esp_timer_get_time(), last = 0;
-    bool ok = scene_init();
-    for (int i = 0; i < 2 && ok; i++) ok = (pic[i] = heap_caps_aligned_calloc(64, 1, 800 * 480 * 2, MALLOC_CAP_SPIRAM)) != NULL;
+    bool ok = make();
     ESP_LOGI(TAG, "scene artwork: %s in %d ms, %d KB main memory left", ok ? "ready" : "failed", (int)((esp_timer_get_time() - t) / 1000), (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
     int n = 0; int64_t sum = 0, most = 0, since = esp_timer_get_time();
     for (;;) {
+        if (drop_) { scene_free(); for (int i = 0; i < 2; i++) { heap_caps_free(pic[i]); pic[i] = NULL; } ready = false; bare = true; drop_ = false; }
+        if (on_ && bare) ok = make();
         if (!ok || !on_ || ready) { xSemaphoreTake(go, portMAX_DELAY); if (!on_) last = 0; continue; }
         int64_t s = esp_timer_get_time(); float dt = last ? (s - last) / 1e6f : .033f;
         if (last && s - last < 32000) { vTaskDelay(pdMS_TO_TICKS((33000 - (s - last)) / 1000 + 1)); continue; }
@@ -165,6 +173,7 @@ void plat_scene_run(bool on)
     if (!made) made = xTaskCreatePinnedToCoreWithCaps(scene_task, "scene", 20480, NULL, 4, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
     xSemaphoreGive(go);
 }
+void plat_scene_free(void) { if (bare || on_) return; drop_ = true; xSemaphoreGive(go); for (int i = 0; i < 50 && drop_; i++) vTaskDelay(pdMS_TO_TICKS(10)); }
 const uint16_t *plat_scene_frame(void)
 {
     if (!ready) return NULL;

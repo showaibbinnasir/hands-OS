@@ -4,6 +4,7 @@
 #include "internal.h"
 #include "music.h"
 #include "weather/wx.h"
+#include "games.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,15 +106,15 @@ static void snd_task(void *a)
             UNLOCK;
             continue;
         }
-        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on();
+        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on(), game = game_snd_on();
         if (quiet) gain = 0;
-        if (quiet && !amb) {                                 // nothing to say: keep the line quiet, then switch the amplifier off
+        if (quiet && !amb && !game) {                                 // nothing to say: keep the line quiet, then switch the amplifier off
             if (open && ++idle < 250) { memset(out, 0, sizeof out); esp_codec_dev_write(spk, out, sizeof out); }
             else { if (open) { esp_codec_dev_close(spk); open = false; } vTaskDelay(pdMS_TO_TICKS(15)); }
             continue;
         }
         idle = 0;
-        if (!spk) { spk = bsp_audio_codec_speaker_init(); if (!spk) { ESP_LOGE(TAG, "speaker chip not found"); LOCK; S.playing = false; if (!amb) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(1000)); continue; } }
+        if (!spk) { spk = bsp_audio_codec_speaker_init(); if (!spk) { ESP_LOGE(TAG, "speaker chip not found"); LOCK; S.playing = false; if (!amb && !game) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(1000)); continue; } }
         if (!open || hz != r_hz) {
             if (open) esp_codec_dev_close(spk);
             hz = r_hz;
@@ -121,7 +122,7 @@ static void snd_task(void *a)
             int e = esp_codec_dev_open(spk, &f);
             ESP_LOGI(TAG, "speaker at %d Hz: %s", hz, esp_err_to_name(e));
             open = e == 0; vol = -1;
-            if (!open) { LOCK; S.playing = false; if (!amb) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(500)); continue; }
+            if (!open) { LOCK; S.playing = false; if (!amb && !game) strcpy(S.err, "The speaker didn't start"); UNLOCK; vTaskDelay(pdMS_TO_TICKS(500)); continue; }
         }
         if (vol != cfg.volume) { vol = cfg.volume; esp_codec_dev_set_out_vol(spk, vol); esp_codec_dev_set_out_mute(spk, vol == 0); }
         int n = quiet ? 0 : have < 512 ? have : 512;
@@ -132,7 +133,9 @@ static void snd_task(void *a)
             mono[i] = ring[(rt + i) & (RN - 1)]; out[i * 2] = out[i * 2 + 1] = mono[i] * gain;
         }
         if (n < 512) memset(out + n * 2, 0, (512 - n) * 4);
+        if (game && !quiet) for (int i = 0; i < 1024; i++) out[i] = out[i] * 5 / 9;        // the song steps back a little
         if (amb) amb_mix(out, 512, hz, go && !quiet);
+        if (game) game_snd_mix(out, 512, hz);
         LOCK; if (n && r_job == job && rh - rt >= (uint32_t)n) { rt += n; played += n; } UNLOCK;
         if (n == 512) { uint8_t b[BANDS]; media_bands(mono, hz, b); memcpy(bands, b, sizeof b); }
         esp_codec_dev_write(spk, out, sizeof out);
@@ -266,7 +269,7 @@ void music_begin(void)
     xTaskCreatePinnedToCore(snd_task, "sound", 5120, NULL, 15, NULL, 1);
     // These three only read files, which is safe with a stack in the big memory
     xTaskCreatePinnedToCoreWithCaps(dec_task, "mp3", 6144, NULL, 10, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    xTaskCreatePinnedToCoreWithCaps(cov_task, "cover", 10240, NULL, 2, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    xTaskCreatePinnedToCoreWithCaps(cov_task, "cover", 20480, NULL, 2, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     xTaskCreatePinnedToCoreWithCaps(lib_task, "songs", 6144, NULL, 2, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 void plat_music_get(music_t *o) { if (!mx) { memset(o, 0, sizeof *o); o->cur = -1; return; } LOCK; *o = S; o->pos = pos_now(); if (o->pos > o->dur) o->pos = o->dur; UNLOCK; }

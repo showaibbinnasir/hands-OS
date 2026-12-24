@@ -15,3 +15,5 @@ __pycache__/
 # Songs are yours, not part of the project
 /music/
 *.mp3
+tools/games/out/
+tools/games/gsim
