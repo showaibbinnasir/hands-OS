@@ -1,0 +1,42 @@
+run 7500
+tap 420 380
+run 1200
+tap 400 130
+run 2500
+tap 300 330
+run 700
+tap 25 250
+run 100
+tap 100 303
+run 60
+tap 200 303
+tap 60 250
+tap 140 250
+tap 220 250
+tap 300 250
+tap 380 250
+tap 460 250
+tap 540 250
+run 900
+shot k1
+tap 760 440
+run 300
+shot k2
+run 2000
+shot k3
+run 3500
+shot k4
+tap 30 65
+run 800
+tap 400 190
+run 800
+shot t0
+tap 690 130
+run 1600
+shot t1
+tap 300 270
+run 900
+shot t2
+tap 500 330
+run 900
+shot t3

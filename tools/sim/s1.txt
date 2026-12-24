@@ -1,0 +1,29 @@
+run 700
+shot b1
+run 800
+shot b2
+run 900
+shot b3
+run 500
+shot b4
+run 1700
+shot b5
+run 700
+shot h0
+run 1600
+shot h1
+max
+hold 400 330 250 330 160
+shot h2
+up
+run 160
+shot h3
+run 900
+shot h4
+max
+hold 300 5 300 150 200
+shot p1
+up
+run 700
+shot p2
+max

@@ -1,0 +1,11 @@
+run 10500
+shot u1
+tap 490 330
+run 1500
+shot u2
+tap 30 65
+run 900
+shot u3
+tap 30 65
+run 900
+shot u4

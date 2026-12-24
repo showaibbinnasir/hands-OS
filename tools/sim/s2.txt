@@ -1,0 +1,22 @@
+run 7500
+hold 500 230 440 230 100
+shot h2
+up
+run 140
+shot h3
+run 900
+shot h4
+drag 600 230 330 230 180
+run 900
+shot h5
+hold 300 5 300 150 200
+shot p1
+up
+run 700
+shot p2
+tap 640 110
+run 600
+shot p3
+tap 300 420
+run 600
+shot h6

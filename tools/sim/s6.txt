@@ -1,0 +1,38 @@
+run 7500
+cfg 2 0
+run 300
+shot l1
+hold 300 5 300 200 200
+up
+run 700
+shot l2
+tap 650 110
+run 1200
+shot l3
+tap 300 130
+run 800
+tap 300 130
+run 2600
+tap 300 330
+run 800
+shot l4
+tap 150 80
+run 500
+cfg 3 3
+run 200
+shot x1
+tap 30 65
+run 700
+tap 30 65
+run 700
+tap 300 200
+run 900
+shot x2
+drag 400 440 400 200 200
+run 800
+shot x3
+tap 30 65
+run 800
+tap 30 65
+run 900
+shot x4

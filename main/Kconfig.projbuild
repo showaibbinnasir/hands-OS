@@ -1,0 +1,5 @@
+menu "hands OS"
+    config OS_TIMEZONE
+        string "Time zone (POSIX)"
+        default "GMT0BST,M3.5.0/1,M10.5.0"
+endmenu

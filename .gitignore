@@ -1,0 +1,15 @@
+build/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+.vscode/
+.clangd
+node_modules/
+/lvgl
+tools/sim/obj/
+tools/sim/out/
+tools/sim/sim
+tools/sim/build.ninja
+tools/sim/.ninja*
+__pycache__/

@@ -1,0 +1,30 @@
+run 7500
+tap 100 110
+run 1200
+tap 400 130
+run 900
+shot n1
+tap 400 130
+run 200
+shot n2
+run 2000
+shot n3
+tap 300 330
+run 700
+shot n4
+tap 25 398
+run 100
+hold 400 303 400 303 60
+shot n5
+up
+run 200
+tap 200 303
+tap 300 303
+run 100
+tap 500 60
+shot n6
+tap 40 440
+run 200
+shot n7
+tap 750 440
+run 100

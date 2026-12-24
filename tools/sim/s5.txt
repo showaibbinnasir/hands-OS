@@ -1,0 +1,47 @@
+run 7500
+tap 420 380
+run 1200
+tap 400 130
+run 2500
+tap 300 330
+run 700
+tap 115 303
+tap 115 303
+tap 115 303
+tap 115 303
+tap 115 303
+tap 115 303
+tap 115 303
+tap 115 303
+tap 600 80
+run 2600
+shot e1
+tap 490 310
+run 700
+shot e2
+tap 150 80
+run 600
+tap 30 65
+run 700
+tap 30 65
+run 700
+tap 300 200
+run 1000
+shot d1
+drag 400 440 400 150 200
+run 800
+shot d2
+drag 400 440 400 150 200
+run 800
+shot d3
+drag 400 440 400 100 200
+run 800
+shot d4
+tap 30 65
+run 700
+tap 300 260
+run 900
+shot v1
+tap 400 235
+run 1600
+shot v2

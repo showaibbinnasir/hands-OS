@@ -1,0 +1,21 @@
+import glob
+s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+['sim.c']
+o=open('build.ninja','w')
+o.write('''inc = -I../../main/fast -DLV_CONF_INCLUDE_SIMPLE -I. -I../../lvgl
+rule cc
+  command = gcc $fl $inc -MMD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+rule ld
+  command = gcc $san @$out.rsp -lm -o $out
+  rspfile = $out.rsp
+  rspfile_content = $in
+rule art
+  command = cd ../../main/art && ld -r -b binary -o ../../tools/sim/obj/art.o *.jpg
+''')
+objs=[]
+for i,x in enumerate(s+f+u):
+    n=f'obj/{i}_{x.split("/")[-1]}.o'; own=x in u
+    o.write(f'build {n}: cc {x}\n  fl = '+('-O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined' if own else '-O2 -w')+'\n'); objs.append(n)
+o.write('build obj/art.o: art '+' '.join(sorted(glob.glob('../../main/art/*.jpg')))+'\n')
+o.write('build sim: ld '+' '.join(objs+['obj/art.o'])+'\n  san = -fsanitize=address,undefined\n')
