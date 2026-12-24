@@ -7,9 +7,12 @@
     python3 tools/release.py build/hands_os.bin "What is new, in one short line" some/folder
         only writes the two files, to add to a release on github.com by hand
 
-The version comes from main/plat.h and has to match the one inside the file.
+    python3 tools/release.py --check "What is new, in one short line"
+        only checks that this version isn't out yet and that the note fits
+
+On GitHub, the "Firmware" workflow does all of this. The version comes from main/plat.h and has to match the one inside the file.
 """
-import json, pathlib, re, subprocess, sys, tempfile, urllib.parse
+import json, os, pathlib, re, subprocess, sys, tempfile, urllib.parse
 
 REPO = "showaibbinnasir/hands-OS"
 SLOT = 0xA00000                                   # size of one app slot in partitions.csv
@@ -42,16 +45,25 @@ def write_files(folder, data, version, tag, notes):
 def main():
     if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    data, notes = pathlib.Path(sys.argv[1]).read_bytes(), sys.argv[2]
+    notes = sys.argv[2].strip()
+    if not notes or len(notes.encode()) > 95 or '"' in notes or "\\" in notes or not notes.isprintable():
+        sys.exit("The note must be one line, under 95 characters, without double quotes or backslashes.")
     root = pathlib.Path(__file__).resolve().parent.parent
     want = re.search(r'OS_VERSION "([\d.]+)"', (root / "main/plat.h").read_text())[1]
+    if sys.argv[1] == "--check":
+        tags = subprocess.run(["gh", "api", f"repos/{REPO}/releases?per_page=100", "--jq", ".[].tag_name"], text=True, capture_output=True)
+        if tags.returncode:
+            sys.exit("GitHub said no: " + tags.stderr.strip())
+        if "v" + want in tags.stdout.split():
+            sys.exit(f"Version {want} is already released. Raise OS_VERSION in main/plat.h first.")
+        print(f"Version {want} is ready to release.")
+        return
+    data = pathlib.Path(sys.argv[1]).read_bytes()
     version, project = app_info(data)
     if project != "hands_os" or version != want:
         sys.exit(f"The file is {project} {version}, but main/plat.h says {want}. Build again first.")
     if len(data) > SLOT:
         sys.exit("The file is too big for an app slot.")
-    if len(notes.encode()) > 95 or '"' in notes or "\\" in notes:
-        sys.exit("Keep the note under 95 characters, without double quotes or backslashes.")
     tag = "v" + version
     if len(sys.argv) == 4:
         folder = pathlib.Path(sys.argv[3])
@@ -63,7 +75,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         files = write_files(pathlib.Path(d), data, version, tag, notes)
         # a draft first, so no board can see the release before both files are there
-        gh("release", "create", tag, *files, "-R", REPO, "--draft", "--target", "main",
+        gh("release", "create", tag, *files, "-R", REPO, "--draft", "--target", os.environ.get("RELEASE_TARGET", "main"),
            "--title", f"hands OS {version}", "--notes", notes)
         print(gh("release", "edit", tag, "-R", REPO, "--draft=false", "--latest"))
 

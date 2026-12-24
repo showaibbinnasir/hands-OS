@@ -1,0 +1,78 @@
+# Every push to main: builds the firmware, to catch mistakes.
+# "Run workflow" on the Actions page: builds it and publishes it as a release, which boards then find.
+name: Firmware
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "licenses/**", "tools/art/**", "tools/sim/**"]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What is new, in one short line (boards show this)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: firmware-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version new, and is the note usable?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ "$BRANCH" != main ]; then echo "::error::Releases are made from main."; exit 1; fi
+          python3 tools/release.py --check "$NOTES"
+
+  build:
+    needs: check
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: espressif/idf:v6.1.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          . "$IDF_PATH/export.sh"
+          cp dependencies.lock /tmp/lock
+          idf.py -DIDF_TARGET=esp32p4 build
+          diff /tmp/lock dependencies.lock || echo "::warning::Library versions differ from the ones tested on the board."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: |
+            build/hands_os.bin
+            build/hands_os.elf
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: firmware
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          RELEASE_TARGET: ${{ github.sha }}
+        run: python3 tools/release.py firmware/hands_os.bin "$NOTES"

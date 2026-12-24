@@ -44,13 +44,9 @@ Version 1.2.0 changed the storage layout, so built-in songs need one flash over 
 1. Change the code and raise `OS_VERSION` in `main/plat.h`.
 2. Build, flash over USB and test it on a board.
 3. Commit and push.
-4. Publish the tested file:
+4. On GitHub, open **Actions > Firmware > Run workflow**, write one short line about what is new, and run it. GitHub builds the code and publishes the release.
 
-```
-python3 tools/release.py build/hands_os.bin "What is new, in one short line"
-```
-
-This needs the GitHub CLI. Without it, add a folder name at the end: the tool then writes `hands-os.bin` and `update.json` there and prints a link to a filled-in release page where you add both files and publish.
+GitHub makes its own build, with the same ESP-IDF and library versions (`dependencies.lock`) as the tested one. To publish the exact file you tested instead, use `python3 tools/release.py`.
 
 Boards check shortly after connecting to Wi-Fi and then every 6 hours. They show a message when there is a newer version, and nothing is installed until someone taps **Download and install**. You can also check by hand in Settings > Version.
 
