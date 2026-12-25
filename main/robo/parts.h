@@ -1,0 +1,4 @@
+// Where each drawing is in robo_parts.png. Generated.
+#pragma once
+enum { P_L_LED, P_L_SERVO, P_L_SONAR, P_L_PUSH, P_SIDE, P_H_FLIP, P_H_GND, P_H_LEDS, P_H_POWER, P_H_SIGNAL, P_LED, P_SERVO, P_SONAR, P_PUSH, P_BUZZ, P_SWITCH, P_THERMO, P_GRID, P_H_SERVOS, P_RES, P_M_LED, P_M_SERVO, P_M_SONAR, P_M_PUSH, P_M_WIRES, P_M_RES, P_N };
+static const short PART[P_N][4] = { { 0, 0, 240, 240 }, { 242, 0, 220, 220 }, { 464, 0, 220, 220 }, { 686, 0, 220, 220 }, { 908, 0, 70, 120 }, { 0, 242, 150, 110 }, { 152, 242, 150, 110 }, { 304, 242, 150, 110 }, { 456, 242, 150, 110 }, { 608, 242, 150, 110 }, { 760, 242, 104, 104 }, { 866, 242, 104, 104 }, { 0, 354, 104, 104 }, { 106, 354, 104, 104 }, { 212, 354, 104, 104 }, { 318, 354, 104, 104 }, { 424, 354, 104, 104 }, { 530, 354, 104, 104 }, { 636, 354, 150, 80 }, { 788, 354, 120, 60 }, { 910, 354, 46, 46 }, { 958, 354, 46, 46 }, { 0, 460, 46, 46 }, { 48, 460, 46, 46 }, { 96, 460, 52, 38 }, { 150, 460, 54, 27 } };

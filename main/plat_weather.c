@@ -181,3 +181,8 @@ const uint16_t *plat_scene_frame(void)
     const uint16_t *p = pic[back]; back = !back; ready = false; xSemaphoreGive(go);
     return p;
 }
+void plat_tidy(void)
+{
+    plat_scene_free();
+    ESP_LOGI(TAG, "tidied up: %d KB main memory free, %d KB in one piece, %d KB fast", (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024, (int)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024);
+}

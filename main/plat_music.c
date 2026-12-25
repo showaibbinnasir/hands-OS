@@ -17,6 +17,8 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "diskio_impl.h"
+#include "diskio_rawflash.h"
+#include "esp_partition.h"
 #include "diskio_sdmmc.h"
 #include "esp_vfs_fat.h"
 #include "freertos/idf_additions.h"
@@ -177,7 +179,7 @@ void plat_music_cover_release(void) { LOCK; cv_old = -1; UNLOCK; }
 /* ================================================================= library */
 static sdmmc_card_t *card;
 static SemaphoreHandle_t card_use;               // taken while someone reads or writes files on the card, so it is never let go in the middle
-static volatile bool card_bad, flash_ok, look_again; static struct { volatile bool ok; uint64_t total, free; } room[NVOL];
+static volatile bool card_bad, flash_ok, flash_rw, look_again; static struct { volatile bool ok; uint64_t total, free; } room[NVOL];
 esp_err_t esp_vfs_fat_mount_initialized(sdmmc_card_t *card, const char *base_path, const esp_vfs_fat_mount_config_t *mount_config);      // in ESP-IDF, missing from its public header
 static bool card_mount(void)
 {
@@ -222,6 +224,51 @@ static void card_drop(void)
     card = NULL; room[VOL_CARD].ok = false;
     xSemaphoreGive(card_use);
 }
+/* The board's own storage. The system's driver for it can only read, so this one takes its place and also writes: one block of 4 KB is cleared and written
+   again. Files here change rarely, so the flash doesn't wear out. Flash may only be written from a task whose stack is in the fast memory: flash_task. */
+static const esp_partition_t *fp; static size_t f_sec, f_num; static SemaphoreHandle_t fl_mx, fl_go, fl_done; static struct { const uint8_t *p; uint32_t at; size_t n; esp_err_t e; } fl;
+static void flash_task(void *a)
+{
+    for (;;) {
+        xSemaphoreTake(fl_go, portMAX_DELAY); fl.e = ESP_OK;
+        for (size_t o = 0; o < fl.n && fl.e == ESP_OK; o += f_sec) {
+            fl.e = esp_partition_erase_range(fp, fl.at + o, f_sec);
+            if (fl.e == ESP_OK) fl.e = esp_partition_write(fp, fl.at + o, fl.p + o, f_sec);
+        }
+        if (fl.e != ESP_OK) ESP_LOGE(TAG, "board storage, block %d: %s", (int)(fl.at / f_sec), esp_err_to_name(fl.e));
+        xSemaphoreGive(fl_done);
+    }
+}
+static DSTATUS fl_status(BYTE d) { return 0; }
+static DRESULT fl_read(BYTE d, BYTE *b, DWORD s, UINT n) { return esp_partition_read(fp, s * f_sec, b, n * f_sec) == ESP_OK ? RES_OK : RES_ERROR; }
+static DRESULT fl_write(BYTE d, const BYTE *b, DWORD s, UINT n)
+{
+    if (s + n > f_num) return RES_PARERR;
+    xSemaphoreTake(fl_mx, portMAX_DELAY);
+    fl.p = b; fl.at = s * f_sec; fl.n = n * f_sec; xSemaphoreGive(fl_go); xSemaphoreTake(fl_done, portMAX_DELAY); esp_err_t e = fl.e;
+    xSemaphoreGive(fl_mx);
+    return e == ESP_OK ? RES_OK : RES_ERROR;
+}
+static DRESULT fl_ioctl(BYTE d, BYTE c, void *b)
+{
+    if (c == CTRL_SYNC) return RES_OK;
+    if (c == GET_SECTOR_COUNT) { *(DWORD *)b = f_num; return RES_OK; }
+    if (c == GET_SECTOR_SIZE) { *(WORD *)b = f_sec; return RES_OK; }
+    if (c == GET_BLOCK_SIZE) { *(DWORD *)b = 1; return RES_OK; }
+    return RES_ERROR;
+}
+static bool flash_writable(void)              // after the ordinary, reading driver has mounted it
+{
+    fp = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "storage"); if (!fp) return false;
+    BYTE d = ff_diskio_get_pdrv_raw(fp); uint8_t h[36]; if (d == 0xFF || esp_partition_read(fp, 0, h, sizeof h) != ESP_OK) return false;
+    f_sec = h[11] | h[12] << 8; f_num = h[19] | h[20] << 8; if (!f_num) f_num = h[32] | h[33] << 8 | h[34] << 16 | (size_t)h[35] << 24;
+    if (f_sec != 4096 || !f_num || f_num * f_sec > fp->size) return false;      // only whole flash blocks can be written this way
+    fl_mx = xSemaphoreCreateMutex(); fl_go = xSemaphoreCreateBinary(); fl_done = xSemaphoreCreateBinary();
+    if (xTaskCreatePinnedToCore(flash_task, "flash", 3072, NULL, 5, NULL, 0) != pdPASS) return false;
+    static const ff_diskio_impl_t I = { .init = fl_status, .status = fl_status, .read = fl_read, .write = fl_write, .ioctl = fl_ioctl };
+    ff_diskio_register(d, &I);
+    return true;
+}
 static int wifi_state(void) { static wifi_info_t w; plat_wifi_get(&w); return w.state; }
 static void rescan(void)
 {
@@ -239,13 +286,14 @@ static void rescan(void)
     S.n = n; S.cur = cur; S.card = card != NULL; S.scanning = false; S.lib++;
     if (cur < 0 && n) start(0, 0, false);
     if (!n) { S.playing = false; S.title[0] = S.artist[0] = 0; job++; }
-    if (lost && !card) snprintf(S.err, sizeof S.err, "The memory card was removed");
+    if (lost && S.on_card && !card) snprintf(S.err, sizeof S.err, "The memory card was removed");
     UNLOCK;
 }
 static void lib_task(void *a)
 {
     const esp_vfs_fat_mount_config_t c = { .max_files = 6 };
     esp_err_t e = esp_vfs_fat_spiflash_mount_ro(FLASH_DIR, "storage", &c);
+    if (e == ESP_OK) { flash_rw = flash_writable(); ESP_LOGI(TAG, "board storage %s", flash_rw ? "can be changed" : "is read-only"); }
     flash_ok = e == ESP_OK;
     ESP_LOGI(TAG, "built-in songs: %s", esp_err_to_name(e));
     esp_log_level_set("vfs_fat_sdmmc", ESP_LOG_NONE); esp_log_level_set("sdmmc_common", ESP_LOG_NONE);     // an empty slot isn't an error
@@ -261,15 +309,16 @@ static void lib_task(void *a)
                 card_drop(); miss = 0;
                 rescan();
             }
-        } else { miss = 0; if (look_again) { look_again = false; rescan(); } }
-        vTaskDelay(pdMS_TO_TICKS(card ? 1500 : 6000));
+        } else miss = 0;
+        for (int i = card ? 6 : 24; i > 0 && !look_again; i--) vTaskDelay(pdMS_TO_TICKS(250));
+        if (look_again) { look_again = false; rescan(); }
     }
 }
 /* ================================================================== files */
 void plat_vol_get(int v, vol_t *o)
 {
     bool c = v == VOL_CARD;
-    *o = (vol_t){ .ready = c ? card != NULL : flash_ok, .writable = c, .root = c ? CARD_DIR : FLASH_DIR, .name = c ? "Memory card" : "Board storage", .problem = c && card_bad };
+    *o = (vol_t){ .ready = c ? card != NULL : flash_ok, .writable = c || flash_rw, .root = c ? CARD_DIR : FLASH_DIR, .name = c ? "Memory card" : "Board storage", .problem = c && card_bad };
     if (o->ready && room[v].ok) { o->measured = true; o->total = room[v].total; o->free = room[v].free; }
 }
 bool plat_vol_hold(int v)

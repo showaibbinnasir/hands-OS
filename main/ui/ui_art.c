@@ -14,8 +14,8 @@
 #define AW 848
 #define AH 480
 #define X(n) extern const uint8_t _binary_##n##_jpg_start[], _binary_##n##_jpg_end[];
-X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(n5) X(d5) X(boot)
-lv_image_dsc_t art_img[2][NAPP], art_boot;
+X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(n5) X(d5) X(n6) X(d6) X(boot)
+lv_image_dsc_t art_img[NAPP], art_boot;
 
 typedef struct { const uint8_t *p, *end; uint16_t *out; int w, h; } io_t;
 static size_t in_cb(JDEC *jd, uint8_t *b, size_t n)
@@ -83,8 +83,28 @@ void art_cards(void *u)             // needs a big stack: run it with plat_work
     }
 }
 void art_load_boot(void) { load(&art_boot, _binary_boot_jpg_start, _binary_boot_jpg_end); }
+/* One background per app is kept, for day or for night. Both would take 11 MB. When the look changes, the new ones are unpacked over the old ones. */
+static volatile uint8_t is_[NAPP]; static volatile bool night_, busy_; static volatile int first_; volatile uint32_t art_rev;
+static bool stale(int i) { return is_[i] != (night_ ? 2 : 1); }
+void art_want(bool night, int first) { night_ = night; first_ = first; }
+bool art_stale(void) { if (!busy_) for (int i = 0; i < NAPP; i++) if (stale(i)) return true; return false; }
 void art_load_all(void)
 {
-#define G(t, i, n) load(&art_img[t][i], _binary_##n##_jpg_start, _binary_##n##_jpg_end);
-    G(1, 0, n0) G(0, 0, d0) G(1, 1, n1) G(1, 2, n2) G(1, 3, n3) G(1, 4, n4) G(1, 5, n5) G(0, 1, d1) G(0, 2, d2) G(0, 3, d3) G(0, 4, d4) G(0, 5, d5)
+#define G(n) { _binary_##n##_jpg_start, _binary_##n##_jpg_end }
+    static const uint8_t *const F[2][NAPP][2] = { { G(d0), G(d1), G(d2), G(d3), G(d4), G(d5), G(d6) }, { G(n0), G(n1), G(n2), G(n3), G(n4), G(n5), G(n6) } };
+    if (__atomic_test_and_set(&busy_, __ATOMIC_ACQUIRE)) return;
+    for (int k = 0; k < NAPP; k++) {
+        int i = (first_ + k) % NAPP; if (!stale(i)) continue;
+        bool n = night_; load(&art_img[i], F[n][i][0], F[n][i][1]); is_[i] = n ? 2 : 1; art_rev++; k = -1;       // look again from the start: the wish may have changed
+    }
+    __atomic_clear(&busy_, __ATOMIC_RELEASE);
+}
+static volatile bool queued;
+static void art_job(void *u) { (void)u; art_load_all(); queued = false; }
+void art_ask(void) { if (!queued && art_stale()) { queued = true; plat_work(art_job, NULL); } }      // one at a time, so other jobs get their turn
+bool pic_skin(const uint8_t *f, const uint8_t *end, uint16_t *out, int w, int h)      // the 3D board's surface
+{
+    void *work = malloc(4096 * 2); if (!work) return false;
+    io_t io = { f, end, out, w, h }; JDEC jd; bool ok = jd_prepare(&jd, in_cb, work, 4096 * 2, &io) == JDR_OK && jd.width == w && jd.height == h && jd_decomp(&jd, out_cb, 0) == JDR_OK;
+    free(work); return ok;
 }

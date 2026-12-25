@@ -4,6 +4,12 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 
 ![Home screen](docs/home.png)
 
+![RoboStart](docs/robostart.png)
+
+| Pick a part | Wire it | Try it |
+| --- | --- | --- |
+| ![Parts](docs/robostart_parts.png) | ![Wiring](docs/robostart_wiring.png) | ![LED](docs/robostart_led.png) |
+
 ![Games](docs/games.png)
 
 ![Weather, rain](docs/weather_rain.png)
@@ -18,19 +24,20 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 | --- | --- | --- |
 | ![Home](docs/music_home.png) | ![Panel](docs/panel.png) | ![Keyboard](docs/wifi.png) |
 
-| Storage | Folders | Pictures |
+| Storage | Choosing files | Pictures |
 | --- | --- | --- |
-| ![Storage](docs/files.png) | ![Folders](docs/files_card.png) | ![Pictures](docs/files_photo.png) |
+| ![Storage](docs/files.png) | ![Choosing](docs/files_select.png) | ![Pictures](docs/files_photo.png) |
 
 ## What works
 
 - Start-up animation, home screen with a preview of each app, pull-down panel with brightness and volume
 - Settings: Wi-Fi, Bluetooth Low Energy, display options, version and updates
 - Updates over Wi-Fi from this repository's releases
+- RoboStart, for beginners in robotics: pick a part (LED, servo, ultrasonic sensor or button), see on a 3D model of this very board where each wire goes, and try the part right away without writing code. The model turns under your finger and marks which pins are free, in use, or needed by the board. The board looks for wires by itself and warns about a wrong hole; GND and power pins can't be sensed, so those steps are confirmed by hand. **All pins** explains every one of the 40 pins
 - Weather: a living scene that follows the forecast (a turning sun or moon with its real phase, drifting clouds, rain running down the glass, lightning, snow, fog), with matching sounds made on the board. Hourly and daily forecast, up to six places, °C or °F
 - Games: seven games by [Haider-Ontor](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming), started from the home screen: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Music keeps playing underneath, and saves survive updates
 - Music: plays MP3 files from built-in storage and a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat, a card in the pull-down panel, and the cover and spectrum on the home screen
-- Files: looks through the board's own storage and a FAT32 memory card, which appears as soon as it is put in. Opens folders, pictures (JPG, PNG, BMP), text and songs, and on the card makes folders and renames and deletes files
+- Files: looks through the board's own storage and a FAT32 memory card, which appears as soon as it is put in. Opens folders, pictures (JPG, PNG, BMP), text and songs. Renames and deletes files and folders on both, several at once if you like, and makes folders on the card
 
 Photos is a placeholder for now.
 
@@ -49,9 +56,15 @@ Only chip revision 3.0 or newer is supported.
 
 Put MP3 files anywhere on a FAT32 memory card and insert it, even while the board is running. Sound comes out of the speaker connector on the board.
 
-To keep a few songs, pictures or text files on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. The folder is ignored by git. Don't publish songs you don't have the rights to.
+To keep a few songs, pictures or text files on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. Every flash over USB puts the files in that folder back on the board, also the ones deleted in the Files app; updates over Wi-Fi leave them alone. The folder is ignored by git. Don't publish songs you don't have the rights to.
 
 Version 1.2.0 changed the storage layout, so built-in songs need one flash over USB. The memory card works after an ordinary update too.
+
+## Wiring parts
+
+The pins stay off until **Start** is tapped, and go off again when you leave. Connect GND first and power last. An LED needs a resistor (220 to 330 ohm). The Echo pin of an HC-SR04 gives 5 volts, so it needs two resistors (1k from Echo to GPIO 4, 2k from GPIO 4 to GND). Use one small servo at a time, and drive motors through a motor driver, never straight from a pin.
+
+The pins used are: LED 5, servo 2, ultrasonic 3 (Trig) and 4 (Echo), button 21.
 
 ## Games
 
@@ -85,11 +98,12 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `main/media`, `plat_music.c` | Finding and decoding songs, covers, speaker and memory card |
 | `main/weather`, `plat_weather.c` | The weather scene, forecast reader and sounds |
 | `main/files`, `ui/ui_files.c` | The file manager |
+| `main/robo`, `plat_robo.c`, `ui/ui_robo.c` | RoboStart: the small 3D engine, noticing wires, running the parts |
 | `main/games`, `plat_games.c` | The games, and what gives them the screen, touch, sound and saves |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |
 | `tools/sim` | Runs the screens on a Linux PC and saves pictures (needs LVGL 9.5.0 cloned into `lvgl/`, then `python3 gen.py && ninja && mkdir -p out && ./sim s1.txt`) |
-| `tools/art` | Makes the backgrounds, fonts and icons |
+| `tools/art` | Makes the backgrounds, fonts, icons and the 3D board (`board.glb`, `gen_robo.py`) |
 
 ## Credits
 

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "../games.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -212,6 +213,7 @@ lv_obj_t *dialog(const char *icon, uint32_t color, const char *title, const char
 static lv_obj_t *s_sleep;
 static void wake(lv_event_t *e) { (void)e; lv_obj_delete_async(s_sleep); s_sleep = NULL; plat_brightness(cfg.brightness); }
 bool ui_asleep(void) { return s_sleep != NULL; }
+static void tidy(void *u) { (void)u; plat_tidy(); }
 static void tick(lv_timer_t *t)
 {
     (void)t;
@@ -219,6 +221,8 @@ static void tick(lv_timer_t *t)
     plat_ev_t e;
     while (plat_poll(&e)) sheets_event(&e);
     if (!page_any()) home_tick();
+    home_tidy();
+    { static uint32_t left; static bool was; bool in = page_any(); if (was && !in) left = lv_tick_get() | 1; was = in; if (in) left = 0; if (left && lv_tick_elaps(left) > 700) { left = 0; plat_work(tidy, NULL); } }     // an app was closed: it gives its memory back
     files_tick();
     pages_tick();
     panel_tick();

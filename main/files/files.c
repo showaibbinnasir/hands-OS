@@ -109,5 +109,26 @@ const char *files_name_problem(const char *s)
 }
 static bool there(const char *p) { struct stat s; return !stat(p, &s); }
 bool files_rename(const char *a, const char *b) { if (strcasecmp(a, b) && there(b)) { errno = EEXIST; return false; } return !rename(a, b); }
-bool files_delete(const char *p, bool folder) { return !(folder ? rmdir(p) : unlink(p)); }
+static bool wipe(char *p, size_t cap, int depth)            // a few names at a time, so the folder is never being read while it changes
+{
+    size_t l = strlen(p);
+    for (;;) {
+        char *name[24]; int n = 0; bool any = false; struct dirent *e; DIR *d = opendir(p); if (!d) return false;
+        while (n < 24 && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && (name[n] = strdup(e->d_name))) n++;
+        closedir(d);
+        if (!n) return !rmdir(p);
+        for (int i = 0; i < n; i++) {
+            struct stat st;
+            if (l + strlen(name[i]) + 2 < cap) { p[l] = '/'; strcpy(p + l + 1, name[i]); if (!stat(p, &st)) any |= S_ISDIR(st.st_mode) ? depth < 16 && wipe(p, cap, depth + 1) : !unlink(p); p[l] = 0; }
+            free(name[i]);
+        }
+        if (!any) return false;                             // what is left can't be removed
+    }
+}
+bool files_delete(const char *p, bool folder)
+{
+    if (!folder) return !unlink(p);
+    char *b = malloc(1024); if (!b) return false;
+    strcpy(b, p); bool ok = wipe(b, 1024, 0); free(b); return ok;
+}
 bool files_mkdir(const char *p) { if (there(p)) { errno = EEXIST; return false; } return !mkdir(p, 0777); }

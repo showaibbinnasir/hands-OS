@@ -1,0 +1,27 @@
+run 7500
+drag 700 200 340 200 200
+run 1500
+drag 300 200 385 200 300
+run 1500
+tap 140 427
+run 1500
+tap 200 220
+run 1200
+shot ya
+tap 300 180
+run 1500
+shot yb
+tap 300 180
+run 1500
+shot yc
+tap 752 432
+run 600
+shot yd
+tap 510 330
+run 700
+shot ye
+run 3000
+shot yf
+tap 724 180
+run 700
+shot yg

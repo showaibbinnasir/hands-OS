@@ -202,6 +202,6 @@ typedef struct { void (*fn)(void *); void *arg; } job_t; static QueueHandle_t jo
 static void job_task(void *a) { job_t j; for (;;) if (xQueueReceive(jobs, &j, portMAX_DELAY)) j.fn(j.arg); }
 void plat_work(void (*fn)(void *), void *arg)
 {
-    if (!jobs) { jobs = xQueueCreate(8, sizeof(job_t)); if (!BIG_TASK(job_task, "jobs", 24576, 2, 0)) return; }
+    if (!jobs) { jobs = xQueueCreate(24, sizeof(job_t)); if (!BIG_TASK(job_task, "jobs", 24576, 2, 0)) return; }
     job_t j = { fn, arg }; xQueueSend(jobs, &j, 0);
 }

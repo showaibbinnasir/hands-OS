@@ -16,7 +16,7 @@ int  files_kind(const char *name);
 char *files_text(const char *path, bool *cut);                     // the first part of a text file, cleaned up for the screen; free with files_free
 const char *files_name_problem(const char *name);                  // why a name can't be used, or NULL
 bool files_rename(const char *from, const char *to);               // false: errno says why
-bool files_delete(const char *path, bool folder);
+bool files_delete(const char *path, bool folder);                  // a folder goes with everything in it
 bool files_mkdir(const char *path);
 bool pic_file(const char *path, uint16_t *out, int *w, int *h);    // media/cover.c: fits a picture into 800x480 RGB565, black around it; w, h: its real size
 

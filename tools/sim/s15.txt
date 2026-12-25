@@ -1,0 +1,41 @@
+# RoboStart: PLUG="17500:3 19500:-3 21500:5" puts a wire in the wrong hole, takes it out, and puts it in the right one
+run 7500
+drag 700 200 60 200 200
+run 1500
+drag 700 200 200 200 200
+run 1500
+shot n0
+tap 140 427
+run 1500
+shot n1
+tap 110 180
+run 1200
+shot n2
+tap 580 440
+run 1500
+shot n3
+tap 140 430
+run 800
+shot n4
+run 2500
+shot n5
+run 2500
+shot n6
+hold 520 300 640 260 200
+shot n7
+up
+run 1500
+tap 690 430
+run 1500
+shot n8
+tap 140 430
+run 900
+shot n9
+tap 460 430
+run 900
+shot n10
+tap 60 65
+run 900
+tap 680 430
+run 900
+shot n11

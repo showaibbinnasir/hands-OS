@@ -5,7 +5,7 @@
 #include <time.h>
 
 #define OS_NAME    "hands OS"
-#define OS_VERSION "1.5.0"           // the only place the version is written; the build reads it from here
+#define OS_VERSION "1.6.0"           // the only place the version is written; the build reads it from here
 // The newest release always answers at this address
 #define OS_UPDATE_URL "https://github.com/showaibbinnasir/hands-OS/releases/latest/download/update.json"
 
@@ -20,6 +20,7 @@ void plat_cfg_save(void);               // cheap to call often: writes are delay
 void plat_brightness(int pct);          // 0 turns the backlight off
 bool plat_time(struct tm *out);         // false until the clock is set
 void plat_restart(void);
+void plat_tidy(void);                   // an app was closed: free what it left behind
 
 /* ---- Wi-Fi ---- */
 enum { NET_OFF, NET_STARTING, NET_ON, NET_CONNECTING, NET_CONNECTED, NET_UNAVAILABLE };

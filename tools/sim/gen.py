@@ -1,5 +1,5 @@
 import glob
-s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+sorted(glob.glob('../../main/media/*.c'))+sorted(glob.glob('../../main/weather/*.c'))+sorted(glob.glob('../../main/files/*.c'))+['sim.c','sim_music.c','sim_weather.c','sim_games.c','sim_files.c','../../main/games/games.c']
+s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+sorted(glob.glob('../../main/media/*.c'))+sorted(glob.glob('../../main/weather/*.c'))+sorted(glob.glob('../../main/files/*.c'))+sorted(glob.glob('../../main/robo/*.c'))+['sim_robo.c','sim.c','sim_music.c','sim_weather.c','sim_games.c','sim_files.c','../../main/games/games.c']
 o=open('build.ninja','w')
 o.write('''inc = -I../../main/fast -DLV_CONF_INCLUDE_SIMPLE -I. -I../../lvgl
 rule cc
@@ -11,7 +11,7 @@ rule ld
   rspfile = $out.rsp
   rspfile_content = $in
 rule art
-  command = cd ../../main/art && ld -r -b binary -o ../../tools/sim/obj/art.o *.jpg *.png
+  command = cd ../../main/art && ld -r -b binary -o ../../tools/sim/obj/art.o *.jpg *.png *.bin
 ''')
 objs=[]
 for i,x in enumerate(s+f+u):

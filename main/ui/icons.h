@@ -84,6 +84,8 @@
 #define IC_FILM_STRIP "\xee\x9e\x92"
 #define IC_SIM_CARD "\xee\x99\xa4"
 #define IC_PENCIL_SIMPLE "\xee\x8e\xb4"
+#define IC_ROBOT "\xee\x9d\xa2"
+#define IC_LIGHTBULB "\xee\x8b\x9c"
 #define IC_CARET_LEFT "\xee\x84\xb8"
 #define IC_CARET_RIGHT "\xee\x84\xba"
 #define IC_CARET_DOWN "\xee\x84\xb6"

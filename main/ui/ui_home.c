@@ -17,8 +17,9 @@ static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Weather", "Forecast for anywhere", 0xFFA85C, 0xC4553F },
     { "Games", "Seven games", 0xF2505A, 0x7E1F6E },
     { "Files", "Board storage and memory card", 0xFFC247, 0xB5651D },
+    { "RoboStart", "Plug in a part and see it work. No code needed.", 0xFFAE00, 0xF08A00 },
 };
-static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4, &app_icon_5 };
+static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4, &app_icon_5, &app_icon_6 };
 static lv_obj_t *art_a, *art_b, *tile[NAPP], *icon[NAPP], *ring, *name_, *title, *line_, *open_, *cards, *card[3], *val[3];
 static int pos, focus, shown = -1;       // pos: scroll position, 1000 per app
 static lv_timer_t *art_t;
@@ -107,7 +108,7 @@ static void show_hero(int i)
 #define SHOW_MS 5200
 static struct { lv_image_dsc_t d[2]; int now, slot, want; volatile bool busy, done; uint32_t since; } sl = { .now = -1 };        // now: the game whose picture is in d[slot]
 static bool is_slide(const void *s) { return s == &sl.d[0] || s == &sl.d[1]; }
-static const lv_image_dsc_t *backdrop(void) { return focus == 4 && sl.now >= 0 ? &sl.d[sl.slot] : &art_img[T.night][focus]; }
+static const lv_image_dsc_t *backdrop(void) { return focus == 4 && sl.now >= 0 ? &sl.d[sl.slot] : &art_img[focus]; }
 static void put(lv_obj_t *o, const void *s) { lv_image_set_src(o, s); lv_obj_set_x(o, is_slide(s) ? 0 : -28); }
 static void art_done(lv_anim_t *a) { (void)a; put(art_a, lv_image_get_src(art_b)); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); }
 static void a_iopa(void *o, int32_t v) { lv_obj_set_style_image_opa(o, v, 0); }
@@ -194,7 +195,7 @@ static void play(int i)
 void ui_game_on(void)
 {
     sl.now = -1; dark = false;
-    lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); put(art_b, &art_img[T.night][focus]); put(art_a, &art_img[T.night][focus]);
+    lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); put(art_b, &art_img[focus]); put(art_a, &art_img[focus]);
     if (!sl.busy) for (int k = 0; k < 2; k++) art_slide_free(&sl.d[k]);
     home_restyle(); bar_style(); if (focus == 4) games_text();
 }
@@ -207,6 +208,7 @@ static void launch(void)
     else if (focus == 3) page_open(&PG_WEATHER);
     else if (focus == 4) play(sl.now < 0 ? 0 : sl.now);
     else if (focus == 5) page_open(&PG_FILES);
+    else if (focus == 6) page_open(&PG_ROBO);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -248,6 +250,7 @@ void home_tile_rect(lv_area_t *a, uint32_t *c) { lv_obj_get_coords(tile[focus], 
 
 void home_create(void)
 {
+    art_want(T.night, 0);
     lv_obj_t *h = g_home;
     lv_obj_add_flag(h, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(h, LV_OBJ_FLAG_GESTURE_BUBBLE);
@@ -263,7 +266,7 @@ void home_create(void)
         lv_obj_set_style_bg_grad_dir(tile[i], LV_GRAD_DIR_VER, 0);
         icon[i] = lv_image_create(tile[i]);
         lv_image_set_src(icon[i], ICON[i]);
-        lv_obj_set_style_image_recolor(icon[i], lv_color_white(), 0); lv_obj_set_style_image_recolor_opa(icon[i], 255, 0);
+        lv_obj_set_style_image_recolor(icon[i], i == 6 ? COL(0x17130B) : lv_color_white(), 0); lv_obj_set_style_image_recolor_opa(icon[i], 255, 0);
     }
     ring = box(h, 0, 0, 10, 10);
     lv_obj_set_style_radius(ring, 28, 0); lv_obj_set_style_border_width(ring, 3, 0);
@@ -328,10 +331,17 @@ void home_restyle(void)
     }
     card_vals();
 }
-void home_art_theme(void) { lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); const lv_image_dsc_t *n = backdrop(); put(art_a, n); if (dark != is_slide(n)) { dark = is_slide(n); home_restyle(); bar_style(); } }
+void home_tidy(void)                          // several times a second, also behind an app: the slideshow only keeps its pictures while Games is in front
+{
+    if (focus == 4 || sl.busy || art_t || (!sl.d[0].data && !sl.d[1].data) || is_slide(lv_image_get_src(art_a)) || !lv_obj_has_flag(art_b, LV_OBJ_FLAG_HIDDEN)) return;
+    put(art_b, &art_img[focus]); sl.now = -1; for (int k = 0; k < 2; k++) art_slide_free(&sl.d[k]);
+}
+void home_art_theme(void) { art_want(T.night, focus); art_ask(); lv_anim_delete(art_b, NULL); lv_obj_add_flag(art_b, LV_OBJ_FLAG_HIDDEN); const lv_image_dsc_t *n = backdrop(); put(art_a, n); if (dark != is_slide(n)) { dark = is_slide(n); home_restyle(); bar_style(); } }
 void home_tick(void)
 {
-    static int n; static bool have, asked;
+    static int n; static bool have, asked; static uint32_t rev;
+    if (rev != art_rev) { rev = art_rev; lv_obj_invalidate(art_a); lv_obj_invalidate(art_b); }
+    art_ask();
     if (!asked) { asked = true; plat_work(art_cards, NULL); }
     if (!have && art_game[NGAME - 1].header.magic) { have = true; for (int i = 0; i < NGAME; i++) lv_image_set_src(lv_obj_get_child(gc[i], 0), &art_game[i]); }
     if (focus == 4 && !cover) slides();
