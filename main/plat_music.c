@@ -1,6 +1,7 @@
 // Music on the board: finds songs in built-in storage and on the memory card, decodes them and feeds the speaker.
 //   library task  scans, watches the card slot      cover task  prepares artwork for the chosen song
 //   decode task   MP3 -> ring of samples            sound task  ring -> speaker, volume fades, spectrum
+#include "agents/agents.h"
 #include "internal.h"
 #include "music.h"
 #include "files/files.h"
@@ -109,7 +110,7 @@ static void snd_task(void *a)
             UNLOCK;
             continue;
         }
-        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on(), game = game_snd_on();
+        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on(), game = game_snd_on() || chime_on();
         if (quiet) gain = 0;
         if (quiet && !amb && !game) {                                 // nothing to say: keep the line quiet, then switch the amplifier off
             if (open && ++idle < 250) { memset(out, 0, sizeof out); esp_codec_dev_write(spk, out, sizeof out); }
@@ -138,7 +139,8 @@ static void snd_task(void *a)
         if (n < 512) memset(out + n * 2, 0, (512 - n) * 4);
         if (game && !quiet) for (int i = 0; i < 1024; i++) out[i] = out[i] * 5 / 9;        // the song steps back a little
         if (amb) amb_mix(out, 512, hz, go && !quiet);
-        if (game) game_snd_mix(out, 512, hz);
+        if (game_snd_on()) game_snd_mix(out, 512, hz);
+        chime_mix(out, 512, hz);
         LOCK; if (n && r_job == job && rh - rt >= (uint32_t)n) { rt += n; played += n; } UNLOCK;
         if (n == 512) { uint8_t b[BANDS]; media_bands(mono, hz, b); memcpy(bands, b, sizeof b); }
         esp_codec_dev_write(spk, out, sizeof out);

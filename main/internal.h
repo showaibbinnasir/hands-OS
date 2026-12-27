@@ -10,6 +10,7 @@ void wifi_begin(void);
 void bt_begin(void);
 void music_begin(void);
 void weather_begin(void);
+void agents_begin(void);
 extern char radio_ver[24];       // empty until known; "Factory" when the chip is too old to say
 bool radio_link(void);          // brings up the wireless chip once; blocking
 void clock_begin(void);

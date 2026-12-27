@@ -4,8 +4,8 @@ import numpy as np
 R='node_modules/@phosphor-icons/web/src/'
 css=open(R+'fill/style.css').read()
 code={m[0]:int(m[1],16) for m in re.findall(r'\.ph-fill\.ph-([a-z0-9-]+):before \{\s*content: "\\([0-9a-f]+)"',css)}
-fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west play pause skip-back skip-forward shuffle repeat repeat-once playlist speaker-low speaker-x vinyl-record music-note memory wind drop thermometer-simple map-pin sun-horizon umbrella folder folder-open folder-plus file file-text file-zip film-strip sim-card pencil-simple robot lightbulb'''.split()
-bold='caret-left caret-right caret-down caret-up check x plus arrow-elbow-down-left keyboard magnifying-glass arrow-left arrow-right waveform dots-three-vertical'.split()
+fill='''wifi-high wifi-medium wifi-low wifi-slash bluetooth bluetooth-connected bluetooth-slash lightning plugs-connected usb battery-full battery-charging gear-six sun sun-dim moon moon-stars text-aa circle-half lock-simple eye eye-slash backspace arrow-fat-up arrow-fat-line-up warning-circle check-circle info arrows-clockwise monitor headphones watch speaker-high keyboard game-controller music-notes image cloud-sun device-mobile laptop palette timer clock trash cpu download-simple text-b person-simple-run device-rotate mouse hard-drives shield-check broadcast heartbeat link-break globe-hemisphere-west play pause skip-back skip-forward shuffle repeat repeat-once playlist speaker-low speaker-x vinyl-record music-note memory wind drop thermometer-simple map-pin sun-horizon umbrella folder folder-open folder-plus file file-text file-zip film-strip sim-card pencil-simple robot lightbulb terminal-window hand-palm desktop shield-warning clock-counter-clockwise plug joystick television fan power house arrow-u-up-left numpad toggle-right sliders-horizontal gauge car-profile hand-tap megaphone stop list arrows-out-cardinal resize storefront squares-four '''.split()
+bold='caret-left caret-right caret-down caret-up check x plus arrow-elbow-down-left keyboard magnifying-glass arrow-left arrow-right minus waveform dots-three-vertical'.split()
 miss=[n for n in fill+bold if n not in code]; print('missing',miss)
 fill=[n for n in fill if n in code]; bold=[n for n in bold if n in code and n not in fill]
 O='../../main/'
@@ -22,6 +22,8 @@ F='node_modules/@fontsource/figtree/files/figtree-latin-%d-normal.woff'
 rng='0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026'
 for s in (15,17,20,22,25,28,33,40,48,60):
     conv(s,f'fr_{s}',['--font',F%400,'-r',rng]); conv(s,f'fs_{s}',['--font',F%600,'-r',rng])
+M='jbmono.ttf'     # JetBrains Mono (OFL), unpacked from @fontsource/jetbrains-mono
+for s in (18,22): conv(s,f'code_{s}',['--font',M,'-r','0x20-0x7E'])
 conv(12,'fs_12',['--font',F%600,'-r','0x20-0x7E'])
 conv(92,'clock_92',['--font',F%300,'-r','0x20,0x2D,0x30-0x3A'])
 conv(112,'temp_112',['--font',F%300,'-r','0x20,0x2D,0x30-0x39,0xB0,0x2013'])
@@ -32,7 +34,7 @@ def arr(name,a):
     return f'static const uint8_t {name}_px[]={{{b}}};\nconst lv_image_dsc_t {name}={{.header={{.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w={w},.h={h},.stride={w}}},.data_size={w*h},.data={name}_px}};\n'
 out='#include "lvgl.h"\n'
 ft=ImageFont.truetype(R+'fill/Phosphor-Fill.ttf',250)
-for i,n in enumerate(['gear-six','music-notes','image','cloud-sun','game-controller','folder','robot']):
+for i,n in enumerate(['gear-six','music-notes','image','cloud-sun','game-controller','folder','robot','terminal-window','joystick','storefront']):
     im=Image.new('L',(264,264)); d=ImageDraw.Draw(im); d.text((132,132),chr(code[n]),font=ft,fill=255,anchor='mm')
     bb=im.getbbox(); im2=Image.new('L',(264,264)); im2.paste(im.crop(bb),((264-bb[2]+bb[0])//2,(264-bb[3]+bb[1])//2))
     out+=arr(f'app_icon_{i}',np.array(im2.resize((66,66),Image.LANCZOS)))

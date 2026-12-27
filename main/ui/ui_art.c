@@ -14,7 +14,7 @@
 #define AW 848
 #define AH 480
 #define X(n) extern const uint8_t _binary_##n##_jpg_start[], _binary_##n##_jpg_end[];
-X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(n5) X(d5) X(n6) X(d6) X(boot)
+X(d0) X(d1) X(d2) X(d3) X(d4) X(n0) X(n1) X(n2) X(n3) X(n4) X(n5) X(d5) X(n6) X(d6) X(n7) X(d7) X(n8) X(d8) X(n9) X(d9) X(boot)
 lv_image_dsc_t art_img[NAPP], art_boot;
 
 typedef struct { const uint8_t *p, *end; uint16_t *out; int w, h; } io_t;
@@ -91,7 +91,7 @@ bool art_stale(void) { if (!busy_) for (int i = 0; i < NAPP; i++) if (stale(i)) 
 void art_load_all(void)
 {
 #define G(n) { _binary_##n##_jpg_start, _binary_##n##_jpg_end }
-    static const uint8_t *const F[2][NAPP][2] = { { G(d0), G(d1), G(d2), G(d3), G(d4), G(d5), G(d6) }, { G(n0), G(n1), G(n2), G(n3), G(n4), G(n5), G(n6) } };
+    static const uint8_t *const F[2][NAPP][2] = { { G(d0), G(d1), G(d2), G(d3), G(d4), G(d5), G(d6), G(d7), G(d8), G(d9) }, { G(n0), G(n1), G(n2), G(n3), G(n4), G(n5), G(n6), G(n7), G(n8), G(n9) } };
     if (__atomic_test_and_set(&busy_, __ATOMIC_ACQUIRE)) return;
     for (int k = 0; k < NAPP; k++) {
         int i = (first_ + k) % NAPP; if (!stale(i)) continue;

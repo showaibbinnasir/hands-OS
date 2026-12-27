@@ -6,7 +6,7 @@
 #define SW 800
 #define SH 480
 #define BAR_H 38
-#define NAPP 7
+#define NAPP 10
 
 typedef struct {
     uint32_t bg, row, row_press, line, text, text2, accent, on_accent, danger, ok, panel, key, key2, key_press, field, card;
@@ -67,7 +67,7 @@ void panel_create(void); void panel_restyle(void); void panel_tick(void); void b
 typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full;
     bool (*up)(void);                   // Back was pressed: true if the page itself went one step up
     const char *(*name)(void), *(*up_name)(void); } page_t;     // full: dark, edge to edge, draws its own content; name, up_name: titles that change
-extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES, PG_FILES, PG_FOLDER, PG_PICTURE, PG_TEXT, PG_ROBO, PG_ROBO_PART, PG_ROBO_PINS;
+extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES, PG_FILES, PG_FOLDER, PG_PICTURE, PG_TEXT, PG_ROBO, PG_ROBO_PART, PG_ROBO_PINS, PG_AGENTS, PG_AGENT_REQ, PG_AGENT_LOG, PG_STORE, PG_STORE_APP, PG_REMOTE, PG_REMOTE_MAKE, PG_REMOTE_PLAY;
 void page_open(const page_t *pg);       // from home: grows out of the tile; deeper: slides in
 void page_deep(const page_t *const *chain, int n);
 void page_back(void);
@@ -86,11 +86,20 @@ lv_obj_t *mus_card(lv_obj_t *p, int x, int y, int w);
 lv_obj_t *mus_hero(lv_obj_t *p, int cx, int cy, lv_event_cb_t open);      // round cover with its sound halo and controls, for the home screen
 bool mus_hero_show(bool on); void mus_home(char *b, size_t n);
 bool wx_home(char *b, size_t n);
-bool panel_open(void); void bar_style(void); bool ui_asleep(void);
+bool panel_open(void); void bar_style(void); bool ui_asleep(void); void ui_wake(void);
 
 /* files */
 void files_tick(void); void files_home(char *b, size_t n);
+
+/* agents */
+void agents_tick(void); void agents_home(char *b, size_t n);
 lv_obj_t *spinner(lv_obj_t *p, int s);
+
+/* app store */
+void store_ui_tick(void);
+const lv_image_dsc_t *store_card(int i);        // small picture of installed app i
+void app_open(const char *path, int vol, const char *name);      // hands the screen to an installed app
+void home_games(void);                  // what is installed has changed
 
 /* art */
 extern lv_image_dsc_t art_img[NAPP], art_boot, art_game[];
@@ -98,6 +107,6 @@ void art_slide(lv_image_dsc_t *d, const uint8_t *a, const uint8_t *e); void art_
 void art_load_boot(void);
 void art_load_all(void);                // slow: call from a worker
 void art_ask(void); void art_want(bool night, int first); bool art_stale(void); extern volatile uint32_t art_rev;
-extern const lv_image_dsc_t app_icon_0, app_icon_1, app_icon_2, app_icon_3, app_icon_4, app_icon_5, app_icon_6, spr_dot_s, spr_dot_m, spr_dot_l, spr_glow;
+extern const lv_image_dsc_t app_icon_0, app_icon_1, app_icon_2, app_icon_3, app_icon_4, app_icon_5, app_icon_6, app_icon_7, app_icon_8, app_icon_9, spr_dot_s, spr_dot_m, spr_dot_l, spr_glow;
 
 const char *wifi_icon(int rssi);

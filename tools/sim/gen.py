@@ -1,5 +1,5 @@
 import glob
-s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+sorted(glob.glob('../../main/media/*.c'))+sorted(glob.glob('../../main/weather/*.c'))+sorted(glob.glob('../../main/files/*.c'))+sorted(glob.glob('../../main/robo/*.c'))+['sim_robo.c','sim.c','sim_music.c','sim_weather.c','sim_games.c','sim_files.c','../../main/games/games.c']
+s=sorted(glob.glob('../../lvgl/src/**/*.c',recursive=True)); f=sorted(glob.glob('../../main/fonts/*.c')); u=sorted(glob.glob('../../main/ui/*.c'))+sorted(glob.glob('../../main/media/*.c'))+sorted(glob.glob('../../main/weather/*.c'))+sorted(glob.glob('../../main/files/*.c'))+sorted(glob.glob('../../main/robo/*.c'))+sorted(glob.glob('../../main/agents/*.c'))+sorted(glob.glob('../../main/apps/store.c'))+sorted(glob.glob('../../main/apps/pack.c'))+sorted(glob.glob('../../main/remote/*.c'))+['sim_robo.c','sim_agents.c','sim_remote.c','sim.c','sim_music.c','sim_weather.c','sim_games.c','sim_files.c','sim_store.c','../../main/games/games.c']
 o=open('build.ninja','w')
 o.write('''inc = -I../../main/fast -DLV_CONF_INCLUDE_SIMPLE -I. -I../../lvgl
 rule cc

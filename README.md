@@ -4,6 +4,12 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 
 ![Home screen](docs/home.png)
 
+![App Store](docs/store.png)
+
+| One app | What is installed | Remote |
+| --- | --- | --- |
+| ![App](docs/store_app.png) | ![My apps](docs/store_mine.png) | ![Remote](docs/remote.png) |
+
 ![RoboStart](docs/robostart.png)
 
 | Pick a part | Wire it | Try it |
@@ -33,6 +39,9 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 - Start-up animation, home screen with a preview of each app, pull-down panel with brightness and volume
 - Settings: Wi-Fi, Bluetooth Low Energy, display options, version and updates
 - Updates over Wi-Fi from this repository's releases
+- App Store: games and tools from the [`store`](store/README.md) folder here. Installs on the board or on the memory card, shows the free space of both, updates and removes. Installed games also appear in Games; those on a card come and go with it. Make your own with [handsDeveloper](developer/README.md)
+- Remote: design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote. RF, Bluetooth and Wi-Fi controllers can be designed and tried on the screen; sending comes later. Infrared needs a receiver on GPIO 30 and a sender on GPIO 29
+- Agents: shows what an AI agent on your PC is doing and lets you answer it from the board, over the USB cable. Needs the helper in [`tools/agents`](tools/agents) on a Windows PC
 - RoboStart, for beginners in robotics: pick a part (LED, servo, ultrasonic sensor or button), see on a 3D model of this very board where each wire goes, and try the part right away without writing code. The model turns under your finger and marks which pins are free, in use, or needed by the board. The board looks for wires by itself and warns about a wrong hole; GND and power pins can't be sensed, so those steps are confirmed by hand. **All pins** explains every one of the 40 pins
 - Weather: a living scene that follows the forecast (a turning sun or moon with its real phase, drifting clouds, rain running down the glass, lightning, snow, fog), with matching sounds made on the board. Hourly and daily forecast, up to six places, °C or °F
 - Games: seven games by [Haider-Ontor](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming), started from the home screen: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Music keeps playing underneath, and saves survive updates
@@ -56,7 +65,7 @@ Only chip revision 3.0 or newer is supported.
 
 Put MP3 files anywhere on a FAT32 memory card and insert it, even while the board is running. Sound comes out of the speaker connector on the board.
 
-To keep a few songs, pictures or text files on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. Every flash over USB puts the files in that folder back on the board, also the ones deleted in the Files app; updates over Wi-Fi leave them alone. The folder is ignored by git. Don't publish songs you don't have the rights to.
+To keep a few songs, pictures or text files on the board itself (about 10 MB), make a folder called `music` next to `main`, put them in it, then build and flash over USB. That writes the storage anew, apps installed on the board included. Once the files are on the board, put a file called `on_board.txt` into the folder: from then on the storage is left alone. Updates over Wi-Fi never touch it. The folder is ignored by git. Don't publish songs you don't have the rights to.
 
 Version 1.2.0 changed the storage layout, so built-in songs need one flash over USB. The memory card works after an ordinary update too.
 
@@ -104,6 +113,7 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `store` | The [App Store](store/README.md): its apps, and the packages boards download |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |
+| `tools/agents` | The Windows helper for the Agents app |
 | `tools/sim` | Runs the screens on a Linux PC and saves pictures (needs LVGL 9.5.0 cloned into `lvgl/`, then `python3 gen.py && ninja && mkdir -p out && ./sim s1.txt`) |
 | `tools/art` | Makes the backgrounds, fonts, icons and the 3D board (`board.glb`, `gen_robo.py`) |
 

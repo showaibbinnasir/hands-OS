@@ -3,6 +3,9 @@
 #include "games/platform.h"
 #include "games/gfx.h"
 #include "games.h"
+#include "apps/apps.h"
+#include "files/files.h"
+#include "media/media.h"
 #include "internal.h"
 #include "weather/wx.h"
 #include "bsp/esp-bsp.h"
@@ -26,6 +29,8 @@ static lv_display_t *disp; static esp_lcd_touch_handle_t tp; static ppa_client_h
 static SemaphoreHandle_t go, turn_req, turn_done, half_go, half_done, nv_done;
 static const uint16_t *turn_src; static bool turn_sharp;
 static volatile bool running; static volatile int which; static const char *problem;
+static struct { char path[80], name[32]; int vol; uint8_t *b; size_t n; } app; static bool is_app;
+static const char *g_name(void) { return is_app ? app.name : GAME[which].name; }
 static struct { int n; int64_t t0, turn, work, last; } st;
 
 /* ---- picture: 800x480 or 400x240, turned to fit the upright panel ---- */
@@ -77,7 +82,7 @@ void plat_present(void)
 {
     int64_t now = esp_timer_get_time(); st.work += now - st.last;
     if (++st.n == 600) {
-        ESP_LOGI(TAG, "%s: %d fps, %d ms to draw, %d ms to turn, fast memory %d KB, main %d KB", GAME[which].name, (int)(600 * 1000000LL / (now - st.t0)), (int)(st.work / 600000), (int)(st.turn / 600000),
+        ESP_LOGI(TAG, "%s: %d fps, %d ms to draw, %d ms to turn, fast memory %d KB, main %d KB", g_name(), (int)(600 * 1000000LL / (now - st.t0)), (int)(st.work / 600000), (int)(st.turn / 600000),
             (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
         st.n = 0; st.t0 = now; st.turn = st.work = 0;
     }
@@ -109,13 +114,14 @@ void plat_get_touch(touch_state_t *t)
 /* ---- volume and saved games. The settings store may only be used from a task whose stack is in the fast memory. ---- */
 void snd_set_volume(int v) { cfg.volume = v < 0 ? 0 : v > 100 ? 100 : v; plat_cfg_save(); }
 int snd_get_volume(void) { return cfg.volume; }
-static struct { const char *key; void *p; size_t n; bool save, ok; } nv; static esp_timer_handle_t nv_t;
+static struct { const char *key; void *p; size_t n, got; bool save, ok; } nv; static esp_timer_handle_t nv_t;
 static void nv_run(void *a)
 {
-    nvs_handle_t h; size_t l = nv.n; nv.ok = false;
+    nvs_handle_t h; size_t l = nv.n; nv.ok = false; nv.got = 0;
     if (nvs_open("arcade", nv.save ? NVS_READWRITE : NVS_READONLY, &h) == ESP_OK) {
         esp_err_t e = nv.save ? nvs_set_blob(h, nv.key, nv.p, nv.n) : nvs_get_blob(h, nv.key, nv.p, &l);
         if (e == ESP_OK && nv.save) e = nvs_commit(h);
+        nv.got = e == ESP_OK ? l : 0;
         nvs_close(h); nv.ok = e == ESP_OK && l == nv.n;
         if (e != ESP_OK && e != ESP_ERR_NVS_NOT_FOUND) ESP_LOGW(TAG, "%s %s (%d bytes): %s", nv.save ? "saving" : "loading", nv.key, (int)nv.n, esp_err_to_name(e));
     }
@@ -124,6 +130,7 @@ static void nv_run(void *a)
 static bool nv_do(const char *k, void *p, size_t n, bool save) { nv.key = k; nv.p = p; nv.n = n; nv.save = save; if (esp_timer_start_once(nv_t, 0) != ESP_OK) return false; xSemaphoreTake(nv_done, portMAX_DELAY); return nv.ok; }
 bool plat_load(const char *k, void *p, size_t n) { return nv_do(k, p, n, false); }
 void plat_save(const char *k, const void *p, size_t n) { nv_do(k, (void *)p, n, true); }
+int plat_load_any(const char *k, void *p, size_t max) { nv_do(k, p, max, false); return nv.got; }
 volatile int g_selftest_req;
 bool plat_doom_available(void) { return false; }
 void plat_launch_doom(void) { }
@@ -139,8 +146,21 @@ static void patience(bool on)          // some games think or paint for seconds 
     const esp_task_wdt_config_t c = { .timeout_ms = 5000, .idle_core_mask = on ? 1 : 3, .trigger_panic = false };
     esp_task_wdt_reconfigure(&c);
 }
+static bool app_read(void)               // the whole package goes into memory, so the card may be taken out while the app runs
+{
+    if (!plat_vol_hold(app.vol)) { problem = "The memory card was taken out."; return false; }
+    FILE *f = fopen(app.path, "rb"); long n = 0; if (f) { fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET); }
+    app.b = n > 0 && n <= APP_BIG ? BIG_ALLOC(n) : NULL; app.n = 0;
+    while (app.b && app.n < (size_t)n) { size_t w = n - app.n, k = fread(app.b + app.n, 1, w > 16384 ? 16384 : w, f); if (!k) break; app.n += k; }
+    if (f) fclose(f);
+    plat_vol_let(app.vol);
+    if (app.b && app.n == (size_t)n) return true;
+    problem = "The app couldn't be read. Remove it and install it again."; return false;
+}
 static void play(void)
 {
+    if (is_app && !app_read()) return;
+    const bool hi = is_app || GAME[which].sharp;
     for (int i = 0; i < 2; i++) if (!buf[i]) buf[i] = heap_caps_aligned_calloc(128, 1, 800 * 480 * 2, MALLOC_CAP_SPIRAM);
     if (!buf[0] || !buf[1]) { problem = "Not enough memory. Restart the board and try again."; return; }
     disp = lv_display_get_default();
@@ -151,13 +171,13 @@ static void play(void)
     bsp_display_lock(portMAX_DELAY); ui_game_on(); bsp_display_unlock();
     esp_lv_adapter_pause(2000);
     plat_scene_free();
-    sharp = !GAME[which].sharp; g_scr = NULL; plat_set_hires(GAME[which].sharp);
+    sharp = !hi; g_scr = NULL; plat_set_hires(hi);
     game_snd_run(true);
     touch_state_t f; for (int i = 0; i < 100; i++) { plat_get_touch(&f); if (!f.n) break; vTaskDelay(pdMS_TO_TICKS(10)); }     // wait for the finger that opened it
-    ESP_LOGI(TAG, "%s starts, %d KB main memory free", GAME[which].name, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+    ESP_LOGI(TAG, "%s starts, %d KB main memory free", g_name(), (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
     st.n = 0; st.turn = st.work = 0; st.t0 = st.last = esp_timer_get_time();
     patience(true);
-    GAME[which].run();
+    if (is_app) app_play(app.b, app.n); else GAME[which].run();
     patience(false);
     game_snd_run(false);
     xSemaphoreTake(turn_done, portMAX_DELAY); xSemaphoreGive(turn_done);
@@ -170,13 +190,14 @@ static void game_task(void *a)
         xSemaphoreTake(go, portMAX_DELAY);
         play();
         game_take_back();
+        if (app.b) { BIG_FREE(app.b); app.b = NULL; }
         for (int i = 0; i < 2; i++) { heap_caps_free(buf[i]); buf[i] = NULL; }
-        ESP_LOGI(TAG, "%s ended: %s, fast memory %d KB, main %d KB", GAME[which].name, problem ? problem : "fine", (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+        ESP_LOGI(TAG, "%s ended: %s, fast memory %d KB, main %d KB", g_name(), problem ? problem : "fine", (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
         running = false;
     }
 }
 #define BIG_TASK(f, name, stack, prio, core) (xTaskCreatePinnedToCoreWithCaps(f, name, stack, NULL, prio, NULL, core, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS)
-bool plat_game_start(int i)
+static bool start(int i, bool a)
 {
     static bool made;
     if (running) return false;
@@ -190,10 +211,12 @@ bool plat_game_start(int i)
         made = BIG_TASK(turn_task, "turn", 8192, 7, 0) && BIG_TASK(half_task, "half", 8192, 5, 0) && BIG_TASK(game_task, "game", 49152, 5, 1);
         if (!made) { problem = "Not enough memory. Restart the board and try again."; return false; }
     }
-    problem = NULL; which = i; running = true;
+    problem = NULL; which = i; is_app = a; running = true;
     xSemaphoreGive(go);
     return true;
 }
+bool plat_game_start(int i) { return start(i, false); }
+bool plat_app_start(const char *path, int vol, const char *name) { if (running) return false; snprintf(app.path, sizeof app.path, "%s", path); snprintf(app.name, sizeof app.name, "%s", name); app.vol = vol; return start(0, true); }
 bool plat_game_running(void) { return running; }
 const char *plat_game_problem(void) { return problem; }
 

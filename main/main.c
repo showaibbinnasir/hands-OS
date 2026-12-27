@@ -52,6 +52,7 @@ void app_main(void)
     c.lv_adapter_cfg.task_stack_size = 20 * 1024;
     c.lv_adapter_cfg.task_priority = 6;
     if (!bsp_display_start_with_config(&c)) { ESP_LOGE(TAG, "display did not start"); return; }
+    agents_begin();            // the screens ask it for news from the start
     bsp_display_lock(portMAX_DELAY);
     art_load_boot();
     ui_init();
