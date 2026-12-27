@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hands OS: install it on your board</title>
+<meta name="description" content="Install hands OS on a Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 from your browser. Plug the board in and press Install.">
+<meta property="og:title" content="hands OS"><meta property="og:description" content="Plug in the board, press Install."><meta property="og:image" content="store.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="./"><img src="icon.png" alt=""> hands OS</a><nav><a href="https://github.com/showaibbinnasir/hands-OS/tree/main/developer">Make apps</a><a href="https://github.com/showaibbinnasir/hands-OS">GitHub</a></nav></header>
+<main>
+<section class="hero">
+  <div class="words"><h1>Plug it in.<br>Press install.</h1><p>hands OS turns the Waveshare 4.3 inch touch board into a small computer with games, music, weather, a remote and an App Store.</p><p class="small" id="ver"></p></div>
+  <div class="screen"><span></span><img src="store.png" width="800" height="480" alt="The App Store of hands OS on the board"></div>
+</section>
+<section class="setup">
+  <div id="box" class="card"><noscript>This page needs JavaScript to reach your board.</noscript></div>
+  <figure class="card"><div class="photo"><img src="board.jpg" alt="The back of the board. The port for installing is the upper one on the left, marked USB TO UART. RESET and BOOT are at the top."><b class="m uart"></b><b class="m boot"></b><b class="m reset"></b></div><figcaption><span class="k a">USB TO UART: the cable goes here</span><span class="k b">RESET and BOOT: only if the page asks for them</span></figcaption></figure>
+</section>
+<section class="tiles">
+  <div class="tile g" data-i="shield-check"><h3>Checked first</h3><p>The page looks at your board before it writes anything, and stops if it is a different one.</p></div>
+  <div class="tile b" data-i="wifi-high"><h3>Only once by cable</h3><p>After this, new versions come over Wi-Fi. Open Settings, then Version.</p></div>
+  <div class="tile c" data-i="arrows-clockwise"><h3>Also a rescue</h3><p>If hands OS doesn't start any more, connect the board here and choose Repair. Your songs and apps stay.</p></div>
+</section>
+<section class="more">
+  <h2>Good to know</h2>
+  <details><summary>Which board do I need?</summary><p>The Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3, with or without the camera, with chip version 3.0 or newer. Other boards look similar but have another screen. The page can check the chip and its memory, but not the screen.</p></details>
+  <details><summary>Which browsers work?</summary><p>Chrome, Edge and Firefox (151 or newer) on a computer. Safari, phones and tablets can't reach boards over USB.</p></details>
+  <details><summary>What is new in this version?</summary><p id="news"></p></details>
+  <details><summary>Does anything leave my computer?</summary><p>No. The page downloads hands OS and writes it to the board over the cable. It collects nothing.</p></details>
+  <details><summary>Something went wrong. What did it do?</summary><p>This is what the page and the board said to each other. Send it along when you ask for help on <a href="https://github.com/showaibbinnasir/hands-OS/issues">GitHub</a>.</p><button class="btn dim" id="copylog">Copy it</button><pre id="log"></pre></details>
+</section>
+</main>
+<footer>Project by Haider × Showaib. Uses <a href="https://github.com/espressif/esptool-js">esptool-js</a>, <a href="https://phosphoricons.com">Phosphor</a> and <a href="https://github.com/erikdkennedy/figtree">Figtree</a>.</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

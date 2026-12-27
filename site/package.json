@@ -1,0 +1,7 @@
+{
+  "name": "hands-os-site",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node test/logic.mjs" },
+  "devDependencies": { "esbuild": "^0.25.0", "esptool-js": "0.8.0" }
+}

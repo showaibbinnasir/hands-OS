@@ -1,0 +1,2 @@
+// Phosphor Icons (MIT)
+export const ICONS = {'x': '\u{e4f6}', 'usb': '\u{e956}', 'plugs-connected': '\u{eb5a}', 'download-simple': '\u{e20c}', 'check': '\u{e182}', 'check-circle': '\u{e184}', 'warning-circle': '\u{e4e2}', 'circle-notch': '\u{eb44}', 'arrows-clockwise': '\u{e094}', 'shield-check': '\u{e40c}', 'wifi-high': '\u{e4ea}', 'storefront': '\u{e470}', 'code': '\u{e1bc}', 'github-logo': '\u{e576}', 'browser': '\u{e0f4}', 'broom': '\u{ec54}', 'hand-pointing': '\u{e29a}', 'caret-down': '\u{e136}', 'desktop': '\u{e560}', 'lightning': '\u{e2de}'}
