@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="brand" href="./"><img src="icon.png" alt=""> hands OS</a><nav><a href="https://github.com/showaibbinnasir/hands-OS/tree/main/developer">Make apps</a><a href="https://github.com/showaibbinnasir/hands-OS">GitHub</a></nav></header>
+<header><a class="brand" href="./"><img src="icon.png" alt=""> hands OS</a><nav><a href="#pc">PC apps</a><a href="https://github.com/showaibbinnasir/hands-OS">GitHub</a></nav></header>
 <main>
 <section class="hero">
   <div class="words"><h1>Plug it in.<br>Press install.</h1><p>hands OS turns the Waveshare 4.3 inch touch board into a small computer with games, music, weather, a remote and an App Store.</p><p class="small" id="ver"></p></div>
@@ -23,6 +23,26 @@
   <div class="tile g" data-i="shield-check"><h3>Checked first</h3><p>The page looks at your board before it writes anything, and stops if it is a different one.</p></div>
   <div class="tile b" data-i="wifi-high"><h3>Only once by cable</h3><p>After this, new versions come over Wi-Fi. Open Settings, then Version.</p></div>
   <div class="tile c" data-i="arrows-clockwise"><h3>Also a rescue</h3><p>If hands OS doesn't start any more, connect the board here and choose Repair. Your songs and apps stay.</p></div>
+</section>
+<section class="pc" id="pc">
+  <h2>For your PC</h2>
+  <p class="lead">Two free Windows apps that work with hands OS. The board runs fine without them.</p>
+  <div class="two">
+    <article class="card app">
+      <div class="pic blu"><img src="developer.png" width="1000" height="600" loading="lazy" alt="handsDeveloper with a game running next to its name, logo and description"></div>
+      <div class="top"><div class="round blu" data-i="code"></div><div><h3>handsDeveloper</h3><p>Make games and tools for the board</p></div></div>
+      <p class="note">Start from a small app that already runs, play it as the board does, let it be checked, and publish it in the App Store.</p>
+      <div class="row"><a class="btn amb" id="dev" data-i="download-simple" href="https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper">Download</a><span class="note" id="devinfo">For Windows</span></div>
+      <details><summary>How to start</summary><ol><li>Open the file you downloaded. Windows may say it doesn't know the publisher: choose <b>More info</b>, then <b>Run anyway</b>.</li><li>Press <b>New app</b>, or drop in an app you already have.</li><li>To publish, sign in with your GitHub account. The app shows you how.</li></ol></details>
+    </article>
+    <article class="card app">
+      <div class="pic amb"><img src="agents.png" width="800" height="480" loading="lazy" alt="The board asks whether Claude Code may build a project"></div>
+      <div class="top"><div class="round amb" data-i="hand-palm"></div><div><h3>hands Agents</h3><p>Answer your AI agent from the board</p></div></div>
+      <p class="note">Claude Code or GitHub Copilot wants to run something? The board shows what it is, and you allow or refuse it there.</p>
+      <div class="row"><a class="btn amb" id="agents" data-i="download-simple" href="files/hands-Agents.zip" download>Download</a><span class="note" id="agentsinfo">For Windows, needs Python 3</span></div>
+      <details><summary>How to start</summary><ol><li>Install Python 3 from <a href="https://www.python.org/downloads/">python.org</a> if you don't have it.</li><li>Unpack the zip file. Open the folder and double-click <b>hands Agents</b>.</li><li>Connect the board with the port marked <b>USB TO UART</b>.</li><li>Turn on Claude Code or GitHub Copilot in the window, then restart that agent.</li><li>Press <b>Try it</b>. The board shows a pretend request.</li></ol></details>
+    </article>
+  </div>
 </section>
 <section class="more">
   <h2>Good to know</h2>

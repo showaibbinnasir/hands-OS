@@ -52,7 +52,7 @@ Photos is a placeholder for now.
 
 ## Install it on a board
 
-Open **[showaibbinnasir.github.io/hands-OS](https://showaibbinnasir.github.io/hands-OS/)** in Chrome, Edge or Firefox on a computer, connect the board to it with the port marked USB TO UART, and press Install. The same page repairs a board that doesn't start any more, without touching songs and apps. The page itself is in [`site`](site).
+Open **[showaibbinnasir.github.io/hands-OS](https://showaibbinnasir.github.io/hands-OS/)** in Chrome, Edge or Firefox on a computer, connect the board to it with the port marked USB TO UART, and press Install. The same page repairs a board that doesn't start any more, without touching songs and apps. It also has the two PC apps, handsDeveloper and hands Agents. The page itself is in [`site`](site).
 
 ## Build and flash
 
