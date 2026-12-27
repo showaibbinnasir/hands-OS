@@ -35,7 +35,7 @@ def pack(u,ix):
 import subprocess                                                       # gcc -O3 -march=native -ffast-math see.c -o /tmp/see -lm
 open('/tmp/all.bin','wb').write(pack(u,ix)); print(subprocess.run(['/tmp/see','/tmp/all.bin','/tmp/mask'],capture_output=True,text=True,check=True).stdout.strip())
 ix=ix[np.fromfile('/tmp/mask',np.uint8)>0]; used=np.unique(ix); new=np.full(len(u),-1); new[used]=np.arange(len(used)); u=u[used]; ix=new[ix]       # order is kept
-open(OUT+'robo_board.bin','wb').write(pack(u,ix))
+import zlib; raw=pack(u,ix); open(OUT+'robo_board.bin','wb').write(struct.pack('<I',len(raw))+zlib.compress(raw,9))
 iv=g['bufferViews'][g['images'][0]['bufferView']]; im=Image.open(io.BytesIO(bn[iv.get('byteOffset',0):][:iv['byteLength']])).convert('RGB').resize((AT,AT),Image.LANCZOS)
-im.save(OUT+'robo_board.jpg',quality=91,subsampling=0)
+im.save(OUT+'robo_board.jpg',quality=88,subsampling=0,optimize=True)
 import os; print(len(u),'points',len(ix),'faces',[os.path.getsize(OUT+f) for f in ('robo_board.bin','robo_board.jpg')])

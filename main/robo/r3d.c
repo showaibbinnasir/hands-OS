@@ -7,7 +7,7 @@
 #else
 #define IRAM_ATTR
 #endif
-extern const uint8_t _binary_robo_board_bin_start[], _binary_robo_board_jpg_start[], _binary_robo_board_jpg_end[];
+extern const uint8_t _binary_robo_board_bin_start[], _binary_robo_board_bin_end[], _binary_robo_board_jpg_start[], _binary_robo_board_jpg_end[];
 bool pic_skin(const uint8_t *f, const uint8_t *end, uint16_t *out, int w, int h);      // ui_art.c: the JPEG decoder that is already there
 typedef struct { int16_t p[3]; int8_t n[3]; uint8_t m; uint16_t t[2]; } vtx_t;
 typedef struct { float x, y, z; int16_t u, v; uint8_t s; } out_t;                    // z: 1 / distance
@@ -24,15 +24,18 @@ static vtx_t *mesh, *dv; static face_t *df; static int ndv, ndf; static r3_t mad
 #define NODES 26000
 typedef struct { uint16_t face; uint16_t next; } node_t; static node_t *bins; static uint16_t head[2][NBAND]; static int nband; static volatile int turn_;                    // wires, parts and marks, made for every picture
 
+bool pic_unzip(const uint8_t *z, int zn, void *out, int n);
 float hole_x(int p) { return 82.8f - (19 - p % 20) * 2.54f; }
 float hole_y(int p) { return p < 20 ? 54.37f : 56.91f; }
 bool r3_ready(void) { return ok; }
 bool r3_load(void)
 {
     if (ok) return true;
-    uint32_t h[4]; memcpy(h, _binary_robo_board_bin_start, 16); nv = h[1]; nf = h[2]; AT = h[3];
-    size_t n = nv * sizeof *VX + nf * 6; mesh = BIG_ALLOC(n); if (!mesh) return false;
-    memcpy(mesh, _binary_robo_board_bin_start + 16, n); VX = mesh; IX = (const uint16_t *)(VX + nv);      // lined up in memory, which the file may not be
+    uint32_t len, h[4]; memcpy(&len, _binary_robo_board_bin_start, 4); uint8_t *raw = BIG_ALLOC(len);        // the model is packed: its size, then zlib
+    if (!raw || !pic_unzip(_binary_robo_board_bin_start + 4, _binary_robo_board_bin_end - _binary_robo_board_bin_start - 4, raw, len)) { if (raw) BIG_FREE(raw); return false; }
+    memcpy(h, raw, 16); nv = h[1]; nf = h[2]; AT = h[3];
+    size_t n = nv * sizeof *VX + nf * 6; mesh = BIG_ALLOC(n); if (!mesh) { BIG_FREE(raw); return false; }
+    memcpy(mesh, raw + 16, n); BIG_FREE(raw); VX = mesh; IX = (const uint16_t *)(VX + nv);      // lined up in memory, which the file may not be
     skin = BIG_ALLOC(AT * AT * 2); skin2 = BIG_ALLOC(AT * AT / 2); O = BIG_ALLOC((nv + DV) * sizeof *O); dv = BIG_ALLOC(DV * sizeof *dv); df = BIG_ALLOC(DF * sizeof *df); bins = BIG_ALLOC(2 * NODES * sizeof *bins); for (int i = 0; i < 2; i++) strip[i] = BIG_ALLOC(1488 * ROWS * 4);
     if (!skin || !skin2 || !O || !dv || !df || !bins || !strip[0] || !strip[1] || !pic_skin(_binary_robo_board_jpg_start, _binary_robo_board_jpg_end, skin, AT, AT)) { r3_free(); return false; }
     for (int y = 0; y < AT / 2; y++) for (int x = 0; x < AT / 2; x++) {

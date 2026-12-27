@@ -49,6 +49,8 @@ jobs:
           . "$IDF_PATH/export.sh"
           cp dependencies.lock /tmp/lock
           idf.py -DIDF_TARGET=esp32p4 build
+          size=$(stat -c %s build/hands_os.bin); echo "$size bytes of 5963776"      # more would go past 16 MB of flash in the second slot, and boards would refuse the update
+          if [ "$size" -gt 5963776 ]; then echo "::error::The update is $size bytes, 5963776 is the most that boards accept."; exit 1; fi
           diff /tmp/lock dependencies.lock || echo "::warning::Library versions differ from the ones tested on the board."
       - uses: actions/upload-artifact@v7
         with:

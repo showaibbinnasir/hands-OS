@@ -15,7 +15,7 @@ On GitHub, the "Firmware" workflow does all of this. The version comes from main
 import json, os, pathlib, re, subprocess, sys, tempfile, urllib.parse
 
 REPO = "showaibbinnasir/hands-OS"
-SLOT = 0xA00000                                   # size of one app slot in partitions.csv
+SLOT = 0x1000000 - 0xA50000                       # the second app slot starts at 0xA50000, and boards can't check an update that goes past 16 MB of flash
 
 
 def app_info(data):
@@ -63,7 +63,7 @@ def main():
     if project != "hands_os" or version != want:
         sys.exit(f"The file is {project} {version}, but main/plat.h says {want}. Build again first.")
     if len(data) > SLOT:
-        sys.exit("The file is too big for an app slot.")
+        sys.exit(f"The file is {len(data)} bytes. Boards refuse updates over {SLOT}: they would go past 16 MB of flash in the second slot.")
     tag = "v" + version
     if len(sys.argv) == 4:
         folder = pathlib.Path(sys.argv[3])

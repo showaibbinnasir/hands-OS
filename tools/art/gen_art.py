@@ -24,7 +24,7 @@ def silk(img,cols,seed,day,cy=.5,amp=.2,n=5,slope=-.35):
         hl=(rim*vis*(.42 if not day else .55))[...,None]
         img=img*(1-hl)+(np.ones(3) if day else np.minimum(1,c*1.25+.2))*hl
     return img
-def finish(img,name,day,q=93):
+def finish(img,name,day,q=90):
     # left and bottom veil for readable text
     v=np.clip(1-xx/.62,0,1)**1.3
     b=np.clip((yy-.72)/.28,0,1)**1.5
@@ -33,7 +33,7 @@ def finish(img,name,day,q=93):
     img=img*(1-k)+tgt*k
     im=cv2.resize(np.clip(img,0,1),(W,H),interpolation=cv2.INTER_AREA)
     im=(im*255+rng.uniform(-.5,.5,im.shape)).clip(0,255).astype(np.uint8)
-    cv2.imwrite(OUT+name,im[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,q,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,0x111111])
+    cv2.imwrite(OUT+name,im[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,q,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,0x221111])
 night=[(('#050a24','#0c1f63','#122a86'),('#2f6bff','#18b4ff','#5b3dff','#2f6bff','#19d3ff')),
        (('#12041c','#3b0f52','#5a1650'),('#ff3d8b','#a63dff','#ff6b57','#7a35ff','#ff4fa3')),
        (('#031518','#07414a','#0a5a57'),('#17d6b0','#2de2e6','#7ef29a','#0fa3b1','#35e0a1')),
@@ -67,4 +67,4 @@ low=np.exp(-((yy-1.02)/.25)**2)*.18
 img=img+low[...,None]*np.array([.18,.35,.75])
 im=cv2.resize(np.clip(img,0,1).astype(np.float32),(W,H),interpolation=cv2.INTER_AREA)
 im=(im*255+rng.uniform(-1,1,im.shape)).clip(0,255).astype(np.uint8)
-cv2.imwrite(OUT+'boot.jpg',im[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,94,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,0x111111])
+cv2.imwrite(OUT+'boot.jpg',im[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,90,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,0x221111])

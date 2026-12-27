@@ -23,5 +23,5 @@ def pic(night):
     for i in range(3): rr(-24+i*13,46+(2-i)*5,7,18-(2-i)*5,3,AMB)
     g.restore()
     s.write_to_png('/tmp/rm.png'); return Image.open('/tmp/rm.png').convert('RGB')
-pic(True).save(OUT+'n8.jpg',quality=93,subsampling=0); pic(False).save(OUT+'d8.jpg',quality=93,subsampling=0)
+pic(True).save(OUT+'n8.jpg',quality=87,subsampling=0,optimize=True); pic(False).save(OUT+'d8.jpg',quality=87,subsampling=0,optimize=True)
 a=Image.new('RGB',(848,970)); a.paste(Image.open(OUT+'n8.jpg'),(0,0)); a.paste(Image.open(OUT+'d8.jpg'),(0,490)); a.save('/tmp/s.png')

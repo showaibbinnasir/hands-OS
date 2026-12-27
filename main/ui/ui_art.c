@@ -67,11 +67,11 @@ void art_slide_free(lv_image_dsc_t *d) { free((void *)d->data); d->data = NULL; 
 /* the row of games: one strip of pictures, each with rounded corners */
 lv_image_dsc_t art_game[NGAME];
 uint32_t *pic_argb(const uint8_t *f, int len, int *w, int *h);
-extern const uint8_t _binary_g_cards_png_start[], _binary_g_cards_png_end[];
+extern const uint8_t _binary_g_cards_jpg_start[], _binary_g_cards_jpg_end[];
 void art_cards(void *u)             // needs a big stack: run it with plat_work
 {
     (void)u;
-    int w, h; uint32_t *p = pic_argb(_binary_g_cards_png_start, _binary_g_cards_png_end - _binary_g_cards_png_start, &w, &h); if (!p) return;
+    int w, h; uint32_t *p = pic_argb(_binary_g_cards_jpg_start, _binary_g_cards_jpg_end - _binary_g_cards_jpg_start, &w, &h); if (!p) return;
     int cw = w / NGAME; const float R = 16;
     for (int i = 0; i < NGAME; i++) {
         for (int y = 0; y < h; y++) for (int x = 0; x < cw; x++) {

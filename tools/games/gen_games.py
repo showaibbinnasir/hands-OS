@@ -12,4 +12,4 @@ for i, (n, f) in enumerate(L):
     im = Image.open(f).convert('RGB').resize((800, 480), Image.NEAREST); a = np.asarray(im).astype(np.float32)
     Image.fromarray((a * (dark * .92)[..., None]).astype(np.uint8)).save(A + f'g_{n}.jpg', quality=80)
     at.paste(im.crop((0, 11, 800, 468)).resize((W, H), Image.LANCZOS), (i * W, 0))
-at.save(A + 'g_cards.png')
+at.convert('RGB').save(A + 'g_cards.jpg', quality=90, subsampling=0, optimize=True)

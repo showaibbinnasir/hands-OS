@@ -241,6 +241,7 @@ bool cover_make(const track_t *t, cover_t *c)
 /* small helpers for artwork built into the app */
 void pic_free(void *p) { big_no(p); }
 uint8_t *pic_gray(const uint8_t *f, int len, int *w, int *h) { int n; return stbi_load_from_memory(f, len, w, h, &n, 1); }
+bool pic_unzip(const uint8_t *z, int zn, void *out, int n) { return stbi_zlib_decode_buffer(out, n, (const char *)z, zn) == n; }      // zlib, not only for pictures
 uint32_t *pic_argb(const uint8_t *f, int len, int *w, int *h)
 {
     int n; uint8_t *p = stbi_load_from_memory(f, len, w, h, &n, 4);

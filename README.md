@@ -96,6 +96,8 @@ GitHub makes its own build, with the same ESP-IDF and library versions (`depende
 
 Boards check shortly after connecting to Wi-Fi and then every 6 hours. They show a message when there is a newer version, and nothing is installed until someone taps **Download and install**. You can also check by hand in Settings > Version.
 
+An update file may be at most 5,963,776 bytes. A bigger one would go past 16 MB of flash in the second slot, and boards would refuse it. The release stops by itself in that case.
+
 A new version goes into the second of two slots. If it crashes before it has been running for about 15 seconds, the board goes back to the old one at the next start.
 
 ## Folders
