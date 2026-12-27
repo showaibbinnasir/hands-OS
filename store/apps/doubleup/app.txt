@@ -1,7 +1,7 @@
 id=doubleup
 name=Double Up
 line=Slide equal numbers together
-version=1.0
+version=1.1
 kind=game
 api=1
 maker=Haider x Showaib
