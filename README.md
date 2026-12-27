@@ -50,6 +50,10 @@ A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Hai
 
 Photos is a placeholder for now.
 
+## Install it on a board
+
+Open **[showaibbinnasir.github.io/hands-OS](https://showaibbinnasir.github.io/hands-OS/)** in Chrome, Edge or Firefox on a computer, connect the board to it with the port marked USB TO UART, and press Install. The same page repairs a board that doesn't start any more, without touching songs and apps. The page itself is in [`site`](site).
+
 ## Build and flash
 
 Needs ESP-IDF 6.1.1. Open the folder in VS Code with the ESP-IDF extension and press the flame button, or run:

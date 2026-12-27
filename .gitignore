@@ -17,3 +17,4 @@ __pycache__/
 *.mp3
 tools/games/out/
 tools/games/gsim
+site/dist/

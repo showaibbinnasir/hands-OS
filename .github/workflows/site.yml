@@ -1,0 +1,87 @@
+# The install page: https://showaibbinnasir.github.io/hands-OS/
+# Runs when the page changes and after every hands OS release. Puts the page and the files it installs on the branch gh-pages.
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_run:
+    workflows: [Firmware]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: site
+
+jobs:
+  files:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: espressif/idf:v6.1.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Get the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'P'
+          import json, os, urllib.request as u
+          h = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN']}; repo = os.environ['GITHUB_REPOSITORY']
+          r = json.load(u.urlopen(u.Request(f'https://api.github.com/repos/{repo}/releases/latest', headers=h)))
+          u.urlretrieve(next(a['browser_download_url'] for a in r['assets'] if a['name'] == 'hands-os.bin'), '/tmp/hands-os.bin')
+          open('/tmp/notes', 'w').write(r['body'].strip().splitlines()[0]); open(os.environ['GITHUB_OUTPUT'], 'a').write('tag=' + r['tag_name'] + '\n')
+          P
+        id: r
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.r.outputs.tag }}
+          path: release
+      - name: Build the start-up part and the layout
+        env:
+          TAG: ${{ steps.r.outputs.tag }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          (cd release && idf.py -DIDF_TARGET=esp32p4 bootloader partition-table)
+          python3 site/files.py /tmp/hands-os.bin "${TAG#v}" "$(cat /tmp/notes)" release/build files
+          cat files/install.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files
+          path: files
+          if-no-files-found: error
+
+  publish:
+    needs: files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+        working-directory: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: files
+          path: site/dist/files
+      - run: npm test
+        working-directory: site
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site/dist && touch .nojekyll && git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Website from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" gh-pages
