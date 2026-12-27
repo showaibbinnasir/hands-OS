@@ -1,14 +1,17 @@
 {
   "name": "handsdeveloper",
   "productName": "handsDeveloper",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Make, test and publish apps for hands OS",
   "author": "Haider x Showaib",
   "license": "MIT",
   "private": true,
   "type": "commonjs",
   "main": "main.js",
-  "repository": { "type": "git", "url": "https://github.com/showaibbinnasir/hands-OS.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/showaibbinnasir/hands-OS.git"
+  },
   "scripts": {
     "start": "electron .",
     "store:check": "node tools/store.mjs check",
@@ -16,15 +19,45 @@
     "test": "node test/test.mjs",
     "dist": "electron-builder --win nsis --publish never"
   },
-  "dependencies": { "electron-updater": "^6.8.11", "fflate": "^0.8.2" },
-  "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0", "pngjs": "^7.0.0" },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "fflate": "^0.8.2",
+    "semver": "^7.7.3"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "pngjs": "^7.0.0"
+  },
   "build": {
     "appId": "com.handsos.developer",
     "productName": "handsDeveloper",
-    "files": ["main.js", "preload.cjs", "github.js", "core/**/*", "ui/**/*", "templates/**/*", "package.json"],
-    "directories": { "output": "release", "buildResources": "build" },
-    "win": { "target": "nsis", "icon": "build/icon.png", "artifactName": "handsDeveloper-Setup-${version}.${ext}" },
-    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false },
-    "publish": { "provider": "generic", "url": "https://github.com/showaibbinnasir/hands-OS/releases/latest/download" }
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "github.js",
+      "core/**/*",
+      "ui/**/*",
+      "templates/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "handsDeveloper-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/showaibbinnasir/hands-OS/releases/latest/download"
+    }
   }
 }

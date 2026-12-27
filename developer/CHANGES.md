@@ -1,3 +1,7 @@
+## 1.0.1
+- Tests its own update before every release.
+- The newest build of the board's engine.
+
 ## 1.0.0
 - The first version. Start from a game or a tool, or bring your own folder, zip or .lua file.
 - Play it on the board's own engine, at the speed of the board.

@@ -36,15 +36,16 @@ function watch(p) { watcher?.close(); watcher = null; if (!p) return; let t; try
 /* ---- updating itself: the newest release of this app, never the board's ---- */
 let up = { state: 'idle', version: app.getVersion() }, updater
 const setUp = o => { up = { ...up, ...o }; send('update', up) }
+const VER = () => TEST && process.env.HANDS_AS || app.getVersion()             // the start test on GitHub pretends to be an old version, to see the update arrive
 async function checkUpdate(by) {
   if (['checking', 'loading', 'ready'].includes(up.state)) return up; setUp({ state: 'checking', error: null })
   try {
     const list = await gh.api(token(), `/repos/${gh.OWNER}/${gh.REPO}/releases?per_page=60`), { newer } = await import('./core/pack.js'); state.checked = Date.now(); save()
     const r = list.filter(x => !x.draft && !x.prerelease && /^developer-v\d+\.\d+\.\d+$/.test(x.tag_name) && x.assets.some(a => a.name === 'latest.yml')).map(x => ({ v: x.tag_name.slice(11), notes: x.body || '', tag: x.tag_name })).sort((a, b) => newer(a.v, b.v) ? -1 : 1)[0]
-    if (!r || !newer(r.v, app.getVersion())) { setUp({ state: 'latest', next: null }); return up }
+    if (!r || !newer(r.v, VER())) { setUp({ state: 'latest', next: null }); return up }
     setUp({ state: 'found', next: r.v, notes: r.notes }); if (!app.isPackaged || process.platform !== 'win32') return up
     if (!updater) { updater = require('electron-updater').autoUpdater; updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.on('download-progress', p => setUp({ state: 'loading', pct: Math.round(p.percent) })); updater.on('update-downloaded', () => setUp({ state: 'ready' })); updater.on('error', e => setUp({ state: 'error', error: String(e.message || e).split('\n')[0].slice(0, 160) })) }
-    updater.setFeedURL({ provider: 'generic', url: `https://github.com/${gh.OWNER}/${gh.REPO}/releases/download/${r.tag}` }); await updater.checkForUpdates(); setUp({ state: 'loading', pct: 0 }); await updater.downloadUpdate()
+    if (VER() !== app.getVersion()) updater.currentVersion = require('semver').parse(VER()); updater.setFeedURL({ provider: 'generic', url: `https://github.com/${gh.OWNER}/${gh.REPO}/releases/download/${r.tag}` }); await updater.checkForUpdates(); setUp({ state: 'loading', pct: 0 }); await updater.downloadUpdate()
   } catch (e) { setUp({ state: by === 'user' ? 'error' : 'idle', error: String(e.message || e).slice(0, 160) }) } return up
 }
 
@@ -81,7 +82,7 @@ app.whenReady().then(() => {
 /* GitHub starts the finished program once with this set, before it may be released: it has to open the store, make an app and pass its checks */
 if (process.env.HANDS_SMOKE) app.whenReady().then(() => win.webContents.once('did-finish-load', async () => {
   let ok = false, why = ''; const wait = s => win.webContents.executeJavaScript(`new Promise((r, n) => { const t = Date.now(), f = () => document.querySelector(${JSON.stringify(s)}) ? r(1) : Date.now() - t > 90000 ? n('no ' + ${JSON.stringify(s)}) : setTimeout(f, 200); f() })`), js = s => win.webContents.executeJavaScript(s), pic = async n => fs.writeFileSync(path.join(process.env.HANDS_SMOKE, n), (await win.webContents.capturePage()).toPNG())
-  try { await wait('.hero'); await new Promise(r => setTimeout(r, 1200)); await pic('store.png'); await js(`document.querySelectorAll('#rail button')[1].click()`); await wait('.drop'); await js(`document.querySelector('#page .btn.amb').click(); document.querySelector('.box input').value = 'Smoke Test'; document.querySelector('.box .btn.amb').click()`); await wait('.board canvas'); await js(`document.querySelectorAll('.steps button')[1].click()`); await wait('.chk'); await pic('check.png'); ok = await js(`!document.querySelector('.card .chk.fail')?.closest('.card')?.textContent.startsWith('The app')`); why = await js(`document.querySelector('.work').innerText`) } catch (e) { why = String(e) }
+  try { await wait('.hero'); await new Promise(r => setTimeout(r, 1200)); await pic('store.png'); await js(`document.querySelectorAll('#rail button')[1].click()`); await wait('.drop'); await js(`document.querySelector('#page .btn.amb').click(); document.querySelector('.box input').value = 'Smoke Test'; document.querySelector('.box .btn.amb').click()`); await wait('.board canvas'); await js(`document.querySelectorAll('.steps button')[1].click()`); await wait('.chk'); await pic('check.png'); if (process.env.HANDS_AS) { await checkUpdate('user'); for (let i = 0; i < 90 && up.state === 'loading'; i++) await new Promise(r => setTimeout(r, 1000)); if (up.state !== 'ready') throw Error('update: ' + JSON.stringify(up)) } ok = await js(`!document.querySelector('.card .chk.fail')?.closest('.card')?.textContent.startsWith('The app')`); why = 'update: ' + up.state + ' ' + (up.next || '') + '\n' + await js(`document.querySelector('.work').innerText`) } catch (e) { why = String(e) }
   fs.writeFileSync(path.join(process.env.HANDS_SMOKE, 'result.txt'), (ok ? 'PASS\n' : 'FAIL\n') + why); app.exit(ok ? 0 : 1)
 }))
 app.on('window-all-closed', () => app.quit())
