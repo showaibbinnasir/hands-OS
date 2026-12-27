@@ -1,0 +1,12 @@
+id=piano
+name=Piano
+line=Ten keys, three sounds
+version=1.0
+kind=tool
+api=1
+maker=Haider x Showaib
+c1=2BB8B0
+c2=0B5560
+icon=piano-keys
+kit=yes
+about=Play up to five notes at once. Move one or two octaves up or down, and pick a soft, bright or plucked sound.

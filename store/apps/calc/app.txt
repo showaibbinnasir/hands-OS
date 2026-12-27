@@ -1,0 +1,12 @@
+id=calc
+name=Calculator
+line=Big keys and your last five sums
+version=1.0
+kind=tool
+api=1
+maker=Haider x Showaib
+c1=2FA866
+c2=0E5A3A
+icon=calculator
+kit=yes
+about=A plain, quick calculator with large keys. Your last five sums stay on the left. Tap one to use its result again.

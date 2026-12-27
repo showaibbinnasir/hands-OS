@@ -1,0 +1,12 @@
+id=quiet
+name=Quiet Field
+line=Clear it, dodge the mines
+version=1.0
+kind=game
+api=1
+maker=Haider x Showaib
+c1=1C9AD6
+c2=0D3F73
+icon=flag
+kit=yes
+about=Numbers tell how many mines touch a square. Tap to open, or hold a square to put a flag on it. Tap a number that has all its flags to open the squares around it. The first tap is always safe.

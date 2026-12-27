@@ -1,0 +1,12 @@
+id=twins
+name=Twin Tiles
+line=Find every pair in the fewest turns
+version=1.0
+kind=game
+api=1
+maker=Haider x Showaib
+c1=B06BE0
+c2=4E2A8C
+icon=cards
+kit=yes
+about=Turn two tiles at a time and remember what you saw. Three sizes, from 4 to 12 pairs. Your best result is kept for each size.
