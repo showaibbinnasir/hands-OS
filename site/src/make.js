@@ -19,7 +19,7 @@ canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); touch.set(e
 function run() {
   if (!live) { live = new Worker('js/play.js', { type: 'module' }); live.onmessage = picture; live.onerror = () => { said.textContent = 'This browser can\'t run the preview.' } }
   n++; debt = when = 0; over = busy = false; said.textContent = ''; said.className = ''; $('#go').hidden = true
-  live.postMessage({ t: 'open', n, pkg: buildPackage({ 'main.lua': new TextEncoder().encode(area.value) }, { id: 'test', name: 'App', line: '', about: '', version: '1.0', kind: 'game', api: '1', maker: '', c1: 'FFAE00', c2: 'B25C00', kit: 'yes' }, KIT), night, saved, dice: Math.random() * 1e9 | 0 }); requestAnimationFrame(loop)
+  live.postMessage({ t: 'open', n, pkg: buildPackage({ 'main.lua': new TextEncoder().encode(area.value) }, { id: 'test', name: 'App', line: '', about: '', version: '1.0', kind: 'game', api: '1', maker: '', c1: 'FFAE00', c2: 'B25C00', kit: 'yes' }, KIT), night, saved, dice: Math.random() * 1e9 | 0 }); loop()
 }
 function picture({ data: d }) {
   if (d.n !== n) return; busy = false; if (d.log) said.textContent = (said.textContent + d.log).slice(-600)
@@ -27,8 +27,15 @@ function picture({ data: d }) {
   if (d.over) { over = true; if (d.problem) { said.textContent = d.problem; said.className = 'bad' } else { ctx.fillStyle = '#0B1020'; ctx.fillRect(0, 0, 800, 480); ctx.fillStyle = '#9AA5BC'; ctx.textAlign = 'center'; ctx.font = '600 26px F'; ctx.fillText('The app is closed. Press Restart to open it again.', 400, 246) } }
   if (d.snd && sound && audio) { const k = d.snd.length / 2, b = audio.createBuffer(1, k, 44100), f = b.getChannelData(0); for (let i = 0; i < k; i++) f[i] = d.snd[i * 2] / 32768; const s = audio.createBufferSource(); s.buffer = b; s.connect(audio.destination); if (when < audio.currentTime || when > audio.currentTime + .3) when = audio.currentTime + .03; s.start(when); when += k / 44100 }
 }
-let looping = 0
-function loop(t) { const me = n; if (looping === me && t === last) return; looping = me; if (over) return; requestAnimationFrame(t2 => me === n && loop(t2)); if (busy || document.hidden || !shown) { last = t; return } const ms = Math.min(100, Math.round(t - last)); if (ms < 15 + debt) return; last = t; busy = true; const f = [...touch.values()]; if (!f.length && quick) f.push(quick); quick = null; live.postMessage({ t: 'step', n, ms, touch: f, sound: sound && !!audio }) }
+let chain = 0, asked = 0
+function loop() {
+  const me = ++chain; last = performance.now(); busy = false
+  const go = () => {
+    if (me !== chain || over) return; requestAnimationFrame(go); const t = performance.now(); if (busy && t - asked > 5000) { over = true; said.className = 'bad'; said.textContent = 'The game does too much work and stopped answering. Press Restart.'; live.terminate(); live = null; return }
+    if (busy || document.hidden || !shown) { if (!busy) last = t; return } const ms = Math.min(100, Math.round(t - last)); if (ms < 15 + debt) return
+    last = asked = t; busy = true; const f = [...touch.values()]; if (!f.length && quick) f.push(quick); quick = null; live.postMessage({ t: 'step', n, ms, touch: f, sound: sound && !!audio })
+  }; requestAnimationFrame(go)
+}
 new IntersectionObserver(l => { shown = l[0].isIntersecting }).observe(canvas)
 $('#go').onclick = $('#again').onclick = run; $('#night').onclick = e => { night = !night; e.currentTarget.replaceChildren(ic(night ? 'moon' : 'sun'), night ? 'Dark' : 'Light'); run() }; $('#sound').onclick = e => { sound = !sound; e.currentTarget.replaceChildren(ic(sound ? 'speaker-high' : 'speaker-x'), sound ? 'Sound' : 'Silent') }
 const pick = (k, first) => { area.value = k === 'tool' ? TOOL : GAME; area.scrollTop = 0; saved = null; tint(); sync(); for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', b.dataset.pick === k); if (!first) run() }
