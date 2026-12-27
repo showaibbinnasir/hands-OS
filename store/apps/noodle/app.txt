@@ -1,12 +1,13 @@
 id=noodle
 name=Noodle
 line=Grow longer, never bump into yourself
-version=1.0
+version=1.1
 kind=game
 api=1
 maker=Haider x Showaib
+by=showaibbinnasir
 c1=3CC47C
 c2=12543A
-icon=bowl-steam
 kit=yes
+date=2026-12-27
 about=Swipe anywhere to steer. Every snack makes your noodle longer and a little faster. Stay clear of the walls and of your own tail. Your best score is kept on the board.

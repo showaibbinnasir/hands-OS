@@ -1,0 +1,25 @@
+# handsDeveloper
+
+Make apps for [hands OS](https://github.com/showaibbinnasir/hands-OS), play them exactly as the board does, and publish them in the App Store.
+
+**[Download for Windows](https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper)**: take `handsDeveloper-Setup` from the newest handsDeveloper release. It updates itself after that. Windows may say it doesn't know the publisher: choose *More info*, then *Run anyway*.
+
+1. **New app** gives you a small game or tool that already runs. Or drop in a folder, a `.zip`, a `.lua` or a `.hap`. A `README.md` fills in the details.
+2. Change `main.lua`. The preview starts again whenever you save. [Guide](templates/GUIDE.md)
+3. **Checks** plays the app for two and a half minutes of board time and looks at logo, screenshots and details.
+4. **Publish** sends it to `store/apps/` here. GitHub runs the same checks, packs it, and the boards see it a few minutes later.
+
+## How it is built
+
+| | |
+|---|---|
+| `core/` | packages, README reading and the requirements. The app and GitHub use the same files |
+| `core/engine.js` | the board's app engine, compiled to WebAssembly. Source in `engine/` |
+| `tools/store.mjs` | checks and packs the store. Run by `.github/workflows/store.yml` |
+| `main.js`, `github.js`, `ui/` | the desktop app (Electron) |
+
+`npm install`, `npm start` to run it, `npm test` for the tests.
+
+**Releasing:** raise `version` in `package.json`, add the news on top of `CHANGES.md`, push. `.github/workflows/developer.yml` tests it, builds the installer, starts it once on Windows and publishes the release `developer-v...`. Installed copies find it by themselves. These releases are never marked as *latest*, because boards look for their own update there.
+
+Uses [Lua](https://www.lua.org) (MIT), [LVGL](https://lvgl.io) fonts code (MIT), [stb_image](https://github.com/nothings/stb), [Phosphor Icons](https://phosphoricons.com) (MIT), [Figtree](https://github.com/erikdkennedy/figtree) (OFL), [Electron](https://www.electronjs.org) (MIT).

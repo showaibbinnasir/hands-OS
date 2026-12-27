@@ -1,0 +1,6 @@
+## 1.0.0
+- The first version. Start from a game or a tool, or bring your own folder, zip or .lua file.
+- Play it on the board's own engine, at the speed of the board.
+- Checks every requirement of the App Store and publishes with one button.
+- Reads name, description, logo and screenshots from README.md.
+- Keeps itself up to date.

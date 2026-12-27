@@ -1,0 +1,54 @@
+# The App Store. An app that was sent with handsDeveloper is played and checked once more, then packed so that boards find it.
+name: Store
+on:
+  push:
+    branches: [main]
+    paths: ["store/apps/**", "developer/core/**", "developer/tools/**", ".github/workflows/store.yml"]
+  pull_request:
+    paths: ["store/apps/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: store-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+      - run: npm ci
+        working-directory: developer/tools
+      - name: Which apps changed?
+        id: what
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then ls store/apps > /tmp/ids; else
+            git diff --name-only "$BEFORE" HEAD -- store/apps | cut -d/ -f3 | sort -u > /tmp/all; : > /tmp/ids
+            while read -r id; do if [ -d "store/apps/$id" ]; then echo "$id" >> /tmp/ids; fi; done < /tmp/all
+          fi
+          if [ "$EVENT" = pull_request ] && git diff --name-only "$BEFORE...HEAD" | grep -v '^store/apps/'; then echo "::error::An app may only change its own folder in store/apps."; exit 1; fi
+          cat /tmp/ids
+      - name: Play and check them
+        env:
+          LOGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login || github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ -s /tmp/ids ]; then xargs -d '\n' node developer/tools/store.mjs check < /tmp/ids; fi
+      - name: Pack them for the boards
+        if: github.event_name != 'pull_request'
+        run: |
+          node developer/tools/store.mjs build
+          git add store/dist
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "App Store: pack $(tr '\n' ' ' < /tmp/ids)"
+          for i in 1 2 3; do git push origin HEAD:main && exit 0; git pull --rebase origin main; done; exit 1

@@ -1,5 +1,5 @@
 local C,GW,GH,OX,OY=28,26,13,36,92
-local S,dir,want,food,t,step,score,best,grow,bonus,wait
+local ground local S,dir,want,food,t,step,score,best,grow,bonus,wait
 local function free() while true do local x,y=rnd(0,GW-1),rnd(0,GH-1) local ok=true for i=1,#S do if S[i][1]==x and S[i][2]==y then ok=false end end if ok then return {x,y,rnd(3)} end end end
 local function new() S={} for i=0,3 do S[#S+1]={8-i,6} end dir={1,0} want={} t=0 step=.17 score=0 grow=0 wait=true food=free() end
 function Start() best=tonumber(load() or "0") or 0 new() end
@@ -28,9 +28,11 @@ end
 local FC={COR,AMB,0xB06BE0}
 function Frame(dt)
   if not wait and dt>0 then t=t+dt while t>=step and not card do t=t-step go() end end
-  cls(BG) title("Noodle") local x=chip(788,best,"Best") chip(x,score,"Snacks",AMB)
-  rrect(OX-8,OY-8,GW*C+16,GH*C+16,22,ROW)
-  for y=0,GH-1 do for x=y%2,GW-1,2 do rrect(OX+x*C,OY+y*C,C,C,6,LINE,.35) end end
+  if ground then paste() else                    -- the field never changes, so it is drawn once
+    cls(BG) title("Noodle") rrect(OX-8,OY-8,GW*C+16,GH*C+16,22,ROW)
+    for y=0,GH-1 do for x=y%2,GW-1,2 do rrect(OX+x*C,OY+y*C,C,C,6,LINE,.35) end end grab() ground=true
+  end
+  local x=chip(788,best,"Best") chip(x,score,"Snacks",AMB)
   local fx,fy=OX+food[1]*C+14,OY+food[2]*C+14 local b=sin(now()/220)*1.6 circle(fx,fy,10+b,FC[food[3]]) circle(fx-3,fy-4,3,0xFFFFFF,.7) line(fx+1,fy-9,fx+5,fy-15,3,GRN)
   local k=(wait or card) and 0 or min(t/step,1) local n=#S local px,py
   for i=n,1,-1 do                               -- the body slides from cell to cell

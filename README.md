@@ -100,6 +100,8 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `main/files`, `ui/ui_files.c` | The file manager |
 | `main/robo`, `plat_robo.c`, `ui/ui_robo.c` | RoboStart: the small 3D engine, noticing wires, running the parts |
 | `main/games`, `plat_games.c` | The games, and what gives them the screen, touch, sound and saves |
+| `developer` | [handsDeveloper](developer/README.md), the Windows app for making and publishing apps |
+| `store` | The [App Store](store/README.md): its apps, and the packages boards download |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |
 | `tools/sim` | Runs the screens on a Linux PC and saves pictures (needs LVGL 9.5.0 cloned into `lvgl/`, then `python3 gen.py && ninja && mkdir -p out && ./sim s1.txt`) |
