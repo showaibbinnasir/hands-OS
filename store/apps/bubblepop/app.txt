@@ -1,0 +1,13 @@
+id=bubblepop
+name=Bubble Pop
+line=Match three bubbles and clear the field
+version=1.0
+kind=game
+api=1
+maker=Showaib bin Nasir
+by=showaibbinnasir
+c1=8B97F2
+c2=2A2F7A
+kit=yes
+date=2026-12-27
+about=Drag to aim, let go to shoot. Three or more bubbles of one color pop, and everything that hangs below them falls. Bounce shots off the sides. Tap the next bubble to swap. Too many misses and the ceiling comes down. Clear the field for the next level.
