@@ -1,5 +1,4 @@
-import { ICONS } from './icons.js'; import { fetchParts, install, look, Stop } from './board.js'
-const $ = s => document.querySelector(s), h = (t, p, ...c) => { const [n, ...k] = t.split('.'), e = document.createElement(n || 'div'); e.className = k.join(' '); for (const a in p || {}) a.startsWith('on') ? e.addEventListener(a.slice(2), p[a]) : a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...c.flat().filter(x => x || x === 0)); return e }, ic = n => h('i', { ariaHidden: 'true' }, ICONS[n]), btn = (i, s, c, f) => h('button.btn.' + c, { onclick: f }, i && ic(i), s)
+import { $, h, ic, btn, icons, clock, downloads, mb } from './ui.js'; import './home.js'; import { fetchParts, install, look, Stop } from './board.js'
 const box = $('#box'), log = $('#log'), say = s => { if (/^MAC/.test(s)) return; log.textContent = (log.textContent + s + '\n').slice(-60000) }; let info, port, transport, loader, busy = false, wake
 const show = (...c) => box.replaceChildren(...c.flat().filter(Boolean)), page = (icon, color, title, text, ...more) => show(h('div.top', {}, h('div.round.' + color, {}, ic(icon)), h('div', {}, h('h2', {}, title), h('p', { ariaLive: 'polite' }, text))), ...more), row = (...b) => h('div.row', {}, ...b)
 const spin = (t, s) => page('circle-notch', 'spin', t, s)
@@ -52,6 +51,6 @@ async function fail(e, early, keep) {
 /* ---- files ---- */
 async function get(f, on) { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw Error(`HTTP ${r.status} ${f}`); const rd = r.body.getReader(), c = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; c.push(value); n += value.length; on(n) } const o = new Uint8Array(n); let a = 0; for (const x of c) { o.set(x, a); a += x.length } return o }
 const load = async () => { const r = await fetch('files/install.json', { cache: 'no-cache' }); if (!r.ok) throw Error('HTTP ' + r.status); return r.json() }
-start(); load().then(i => { info = i; $('#ver').textContent = `Newest version: ${i.version}`; $('#news').textContent = i.notes; if (!busy && !port) start() }).catch(e => say(String(e)))
-document.querySelectorAll('[data-i]').forEach(e => e.prepend(ic(e.dataset.i))); $('#copylog').onclick = e => { navigator.clipboard.writeText(log.textContent); e.currentTarget.textContent = 'Copied' }
-fetch('files/apps.json').then(r => r.ok ? r.json() : 0).then(a => { if (!a) return; const mb = n => n < 1e6 ? `${Math.ceil(n / 1e3)} KB` : `${Math.round(n / 1e6)} MB`; $('#dev').href = a.developer.url; $('#devinfo').textContent = `Version ${a.developer.version}, ${mb(a.developer.size)}, Windows`; $('#agentsinfo').textContent = `${mb(a.agents.size)}, Windows, needs Python 3` }).catch(() => { })
+start(); load().then(i => { info = i; document.querySelectorAll('.ver').forEach(e => e.textContent = i.version); $('#news').textContent = i.notes; if (!busy && !port) start() }).catch(e => say(String(e)))
+icons(); clock(); $('#copylog').onclick = e => { navigator.clipboard.writeText(log.textContent); e.currentTarget.textContent = 'Copied' }
+downloads().then(a => { if (!a) return; document.querySelectorAll('.dev').forEach(e => e.href = a.developer.url); $('#devinfo').textContent = `Version ${a.developer.version}, ${mb(a.developer.size)}, Windows`; $('#agentsinfo').textContent = `${mb(a.agents.size)}, Windows, needs Python 3` })

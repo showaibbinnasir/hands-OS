@@ -1,0 +1,4 @@
+// Lua with colors, for the editor and the guide.
+export const E = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const KEY = /^(and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)$/, KITW = /^(cls|rect|rrect|grad|circle|ring|line|tri|text|textw|image|draw|sprite|grab|paste|tone|save|load|now|night|touches|print|quit|button|title|chip|mid|result|burst|sparks|floor|abs|min|max|rnd|sin|cos|pi|AMB|CRM|TAU|BLU|COR|GRN|INK|BG|ROW|LINE|TXT|TX2|Start|Frame|Down|Move|Up|Back)$/
+export const color = s => s.replace(/(--[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[\da-fA-F]+\b|\b\d*\.?\d+\b)|([A-Za-z_]\w*)|([^\w"'-]+|.)/g, (m, c, q, n, w) => c ? `<i class="tc">${E(c)}</i>` : q ? `<i class="tq">${E(q)}</i>` : n ? `<i class="tn">${n}</i>` : w ? KEY.test(w) ? `<i class="tk">${w}</i>` : KITW.test(w) ? `<i class="tf">${w}</i>` : w : E(m))

@@ -1,58 +1,164 @@
 # hands OS
 
-A touch interface for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. Project by Haider × Showaib.
+A small operating system with a touch interface for the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3**: games, music, weather, robotics for beginners, a remote control and an App Store that everyone can publish to. Project by Haider × Showaib.
+
+**[Install it from your browser](https://showaibbinnasir.github.io/hands-OS/)** · **[Make a game](https://showaibbinnasir.github.io/hands-OS/make.html)** · [Releases](https://github.com/showaibbinnasir/hands-OS/releases)
 
 ![Home screen](docs/home.png)
 
+- [What it can do](#what-it-can-do)
+- [Install it on a board](#install-it-on-a-board)
+- [Make a game or tool](#make-a-game-or-tool)
+- [PC apps](#pc-apps)
+- [The board](#the-board)
+- [How it works](#how-it-works)
+- [Build and flash](#build-and-flash)
+- [Releasing an update](#releasing-an-update)
+- [Folders](#folders)
+- [Credits](#credits)
+
+## What it can do
+
+| App | What it does |
+| --- | --- |
+| **Home** | A row of apps with a preview of each. Pull down from the top for Wi-Fi, Bluetooth, night mode, brightness, volume and the song that plays |
+| **App Store** | Games and tools from the [`store`](store/README.md) folder here. Installs on the board or a memory card, shows the free space of both, updates and removes |
+| **Games** | Seven built-in games: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Games from the store line up next to them. Music keeps playing underneath, and saves survive updates |
+| **RoboStart** | First steps in robotics, without code. Pick an LED, servo, ultrasonic sensor or button, see on a 3D model of this very board where each wire goes, and try it right away |
+| **Remote** | Design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote |
+| **Music** | MP3 files from the board or a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat |
+| **Weather** | A living scene that follows the forecast, with sounds made on the board. Hourly and daily, up to six places, °C or °F |
+| **Agents** | Shows what an AI agent on your PC wants to do, and lets you answer from the board. Needs [hands Agents](#pc-apps) on a Windows PC |
+| **Files** | Looks through the board and a memory card. Opens pictures, text and songs, renames and deletes, several at once if you like |
+| **Settings** | Wi-Fi, Bluetooth Low Energy, day and night, accent colour, version and updates |
+
+Photos is a placeholder for now.
+
+### App Store
+
 ![App Store](docs/store.png)
 
-| One app | What is installed | Remote |
+| One app | What is installed | Games |
 | --- | --- | --- |
-| ![App](docs/store_app.png) | ![My apps](docs/store_mine.png) | ![Remote](docs/remote.png) |
+| ![App](docs/store_app.png) | ![My apps](docs/store_mine.png) | ![Games](docs/games.png) |
 
-![RoboStart](docs/robostart.png)
+### RoboStart
+
+The model turns under your finger and marks which pins are free, in use, or needed by the board. The board looks for wires by itself and warns about a wrong hole. GND and power pins can't be sensed, so those steps are confirmed by hand. **All pins** explains every one of the 40 pins.
 
 | Pick a part | Wire it | Try it |
 | --- | --- | --- |
 | ![Parts](docs/robostart_parts.png) | ![Wiring](docs/robostart_wiring.png) | ![LED](docs/robostart_led.png) |
 
-![Games](docs/games.png)
+### Music and weather
 
-![Weather, rain](docs/weather_rain.png)
-
-| Clear and cloudy nights | Sunny days |
-| --- | --- |
-| ![Night](docs/weather_night.png) | ![Sun](docs/weather_sun.png) |
-
-![Music player](docs/player.png)
-
-| Music on the home screen | Pull-down panel | Wi-Fi keyboard |
+| Player | On the home screen | Pull-down panel |
 | --- | --- | --- |
-| ![Home](docs/music_home.png) | ![Panel](docs/panel.png) | ![Keyboard](docs/wifi.png) |
+| ![Player](docs/player.png) | ![Home](docs/music_home.png) | ![Panel](docs/panel.png) |
+| **Sun** | **Rain** | **Night, with the real moon** |
+| ![Sun](docs/weather_sun.png) | ![Rain](docs/weather_rain.png) | ![Night](docs/weather_night.png) |
 
-| Storage | Choosing files | Pictures |
+### Remote, Agents and Files
+
+| Remote | Agents | Files |
 | --- | --- | --- |
-| ![Storage](docs/files.png) | ![Choosing](docs/files_select.png) | ![Pictures](docs/files_photo.png) |
+| ![Remote](docs/remote.png) | ![Agents](site/public/pics/agents.webp) | ![Files](docs/files.png) |
 
-## What works
-
-- Start-up animation, home screen with a preview of each app, pull-down panel with brightness and volume
-- Settings: Wi-Fi, Bluetooth Low Energy, display options, version and updates
-- Updates over Wi-Fi from this repository's releases
-- App Store: games and tools from the [`store`](store/README.md) folder here. Installs on the board or on the memory card, shows the free space of both, updates and removes. Installed games also appear in Games; those on a card come and go with it. Make your own with [handsDeveloper](developer/README.md)
-- Remote: design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote. RF, Bluetooth and Wi-Fi controllers can be designed and tried on the screen; sending comes later. Infrared needs a receiver on GPIO 30 and a sender on GPIO 29
-- Agents: shows what an AI agent on your PC is doing and lets you answer it from the board, over the USB cable. Needs the helper in [`tools/agents`](tools/agents) on a Windows PC
-- RoboStart, for beginners in robotics: pick a part (LED, servo, ultrasonic sensor or button), see on a 3D model of this very board where each wire goes, and try the part right away without writing code. The model turns under your finger and marks which pins are free, in use, or needed by the board. The board looks for wires by itself and warns about a wrong hole; GND and power pins can't be sensed, so those steps are confirmed by hand. **All pins** explains every one of the 40 pins
-- Weather: a living scene that follows the forecast (a turning sun or moon with its real phase, drifting clouds, rain running down the glass, lightning, snow, fog), with matching sounds made on the board. Hourly and daily forecast, up to six places, °C or °F
-- Games: seven games by [Haider-Ontor](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming), started from the home screen: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Music keeps playing underneath, and saves survive updates
-- Music: plays MP3 files from built-in storage and a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat, a card in the pull-down panel, and the cover and spectrum on the home screen
-- Files: looks through the board's own storage and a FAT32 memory card, which appears as soon as it is put in. Opens folders, pictures (JPG, PNG, BMP), text and songs. Renames and deletes files and folders on both, several at once if you like, and makes folders on the card
-
-Photos is a placeholder for now.
+Infrared needs a receiver on GPIO 30 and a sender on GPIO 29. Controllers for RF, Bluetooth and Wi-Fi can be designed and tried on the screen; sending comes later.
 
 ## Install it on a board
 
-Open **[showaibbinnasir.github.io/hands-OS](https://showaibbinnasir.github.io/hands-OS/)** in Chrome, Edge or Firefox on a computer, connect the board to it with the port marked USB TO UART, and press Install. The same page repairs a board that doesn't start any more, without touching songs and apps. It also has the two PC apps, handsDeveloper and hands Agents. The page itself is in [`site`](site).
+You need the board, its USB cable and a computer with Chrome, Edge or Firefox (151 or newer).
+
+1. Open **[showaibbinnasir.github.io/hands-OS](https://showaibbinnasir.github.io/hands-OS/)**.
+2. Put the cable into the port marked **USB TO UART**, and close programs that use the board, like VS Code or hands Agents.
+3. Press **Connect**, pick the board in the list, then press **Install**.
+
+The page checks the board before it writes anything. If hands OS is already there, it offers **Repair**, which keeps songs, apps, settings and Wi-Fi.
+
+After that, updates come over Wi-Fi: **Settings > Version**.
+
+## Make a game or tool
+
+Apps are written in [Lua](https://www.lua.org), a small and simple language. Start from a file that already runs:
+
+**[Starter game](https://showaibbinnasir.github.io/hands-OS/files/hands-OS-starter-game.zip)** · **[Starter tool](https://showaibbinnasir.github.io/hands-OS/files/hands-OS-starter-tool.zip)** · [Try it in the browser](https://showaibbinnasir.github.io/hands-OS/make.html#try) · [Guide with pictures](https://showaibbinnasir.github.io/hands-OS/make.html)
+
+| 1. Drag the starter into handsDeveloper | 2. Change `main.lua`, save, play |
+| --- | --- |
+| ![Drag](site/public/pics/pc_drag.webp) | ![Play](site/public/pics/pc_changed.webp) |
+| **3. Fill in the store page** | **4. Run the checks** |
+| ![Store page](site/public/pics/pc_page.webp) | ![Checks](site/public/pics/pc_checked.webp) |
+| **5. Publish** | **6. Install it on a board** |
+| ![Publish](site/public/pics/pc_live.webp) | ![On the board](docs/store_app.png) |
+
+A whole app can be this short:
+
+```lua
+local x, y = 400, 240
+
+function Frame(dt)                -- for every picture
+  cls(BG)
+  title("My app")
+  circle(x, y, 40, AMB)
+end
+
+function Down(px, py) x, y = px, py end
+function Move(px, py) x, y = px, py end
+```
+
+| File | What it is for |
+| --- | --- |
+| `main.lua` | The app |
+| `README.md` | Name, short line and description. handsDeveloper reads them |
+| `logo.png` | A square logo. Optional, handsDeveloper can make one |
+| `screenshot1.png`, `screenshot2.png` | Optional, handsDeveloper can take them |
+
+**What the store asks for:** it survives two and a half minutes of random tapping in dark and light mode, Back always leaves it, at least 15 pictures a second, less than 5 MB of memory and 2 MB in size, a name, a short line, a description, a logo and two screenshots. Only publish what you made or may share. handsDeveloper checks this, and GitHub checks it again.
+
+Apps from other people arrive here as a pull request and appear in the store when it is accepted. All functions are in the [guide](developer/templates/GUIDE.md).
+
+## PC apps
+
+| | |
+| --- | --- |
+| **[handsDeveloper](developer/README.md)** | For Windows. Plays apps exactly as the board does, checks them and publishes them. Updates itself. [Download](https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper) |
+| **hands Agents** | For Windows, needs Python 3. Lets the board answer Claude Code and GitHub Copilot over the USB cable. No answer on the board never means yes. [Download](https://showaibbinnasir.github.io/hands-OS/files/hands-Agents.zip), source in [`tools/agents`](tools/agents) |
+
+## The board
+
+| | |
+| --- | --- |
+| Board | Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3, with or without the camera |
+| Chip | ESP32-P4, revision 3.0 or newer. An ESP32-C6 on the board does Wi-Fi and Bluetooth |
+| Screen | 4.3 inch, 800 x 480 as hands OS uses it, touch |
+| Flash | 32 MB |
+| Memory card | FAT32. Cards of more than 32 GB usually have to be formatted as FAT32 first |
+| Sound | Speaker connector on the board |
+
+## How it works
+
+```mermaid
+flowchart TD
+  A["Screens: home, store, RoboStart, music, weather (LVGL)"] --> P["main/plat.h: the line between screens and hardware"]
+  G["Built-in games (C)"] --> P
+  L["Apps from the store (Lua engine)"] --> P
+  P --> H["Display, touch, sound, Wi-Fi, Bluetooth, storage, pins (ESP-IDF)"]
+```
+
+- **Screens never touch the hardware directly.** Everything goes through `main/plat.h`, so the same screens also run on a PC, where they are tested and photographed (`tools/sim`).
+- **Apps from the store are kept apart.** They get a drawing area, touch, sound and one saved text. They have no files, no internet and no pins. An app that uses too much memory or stops answering is closed, and hands OS goes on.
+- **One engine everywhere.** The board, handsDeveloper, the website and the checks on GitHub all run the same app engine. For the PC and the browser it is compiled to WebAssembly.
+- **Downloads are checked.** Every package has a fingerprint in the store's list, and a damaged one isn't installed.
+- **Updates have a way back.** A new version goes into the second of two slots. If it crashes in its first seconds, the board goes back to the old one.
+
+How the 32 MB of flash are used:
+
+| Part | Size | |
+| --- | --- | --- |
+| Start-up part, layout, settings | 320 KB | Settings, Wi-Fi, saved games |
+| Slot 1 and slot 2 | 10 MB each | Two copies of hands OS, for safe updates |
+| Storage | 11 MB | Songs, pictures and installed apps |
 
 ## Build and flash
 
@@ -79,7 +185,7 @@ The pins stay off until **Start** is tapped, and go off again when you leave. Co
 
 The pins used are: LED 5, servo 2, ultrasonic 3 (Trig) and 4 (Echo), button 21.
 
-## Games
+## The built-in games
 
 The files in `main/games` come from [ESP32-P4-4.3-Touch-Gaming](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming). To bring in a newer version, clone that repository and run:
 
@@ -104,6 +210,10 @@ An update file may be at most 5,963,776 bytes. A bigger one would go past 16 MB 
 
 A new version goes into the second of two slots. If it crashes before it has been running for about 15 seconds, the board goes back to the old one at the next start.
 
+## The website
+
+`site` holds the pages, `node build.mjs` builds them. `.github/workflows/site.yml` publishes them after every change and every release, together with the files that the installer writes, the starters and hands Agents.
+
 ## Folders
 
 | Folder | What is in it |
@@ -116,6 +226,10 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `main/robo`, `plat_robo.c`, `ui/ui_robo.c` | RoboStart: the small 3D engine, noticing wires, running the parts |
 | `main/games`, `plat_games.c` | The games, and what gives them the screen, touch, sound and saves |
 | `developer` | [handsDeveloper](developer/README.md), the Windows app for making and publishing apps |
+| `site` | The [website](https://showaibbinnasir.github.io/hands-OS/): installer, guide and downloads |
+| `main/apps`, `main/lua` | The engine for downloaded apps, and the store on the board |
+| `main/remote`, `plat_remote.c` | The Remote app |
+| `main/agents`, `plat_agents.c` | The Agents app |
 | `store` | The [App Store](store/README.md): its apps, and the packages boards download |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |
 | `main/plat.h` | The line between the screens and the hardware, and the version number |

@@ -4,6 +4,8 @@ Make apps for [hands OS](https://github.com/showaibbinnasir/hands-OS), play them
 
 **[Download for Windows](https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper)**: take `handsDeveloper-Setup` from the newest handsDeveloper release. It updates itself after that. Windows may say it doesn't know the publisher: choose *More info*, then *Run anyway*.
 
+**New here?** Read the [guide with pictures](https://showaibbinnasir.github.io/hands-OS/make.html), and take the [starter game](https://showaibbinnasir.github.io/hands-OS/files/hands-OS-starter-game.zip).
+
 1. **New app** gives you a small game or tool that already runs. Or drop in a folder, a `.zip`, a `.lua` or a `.hap`. A `README.md` fills in the details.
 2. Change `main.lua`. The preview starts again whenever you save. [Guide](templates/GUIDE.md)
 3. **Checks** plays the app for two and a half minutes of board time and looks at logo, screenshots and details.

@@ -2,58 +2,107 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>hands OS: install it on your board</title>
-<meta name="description" content="Install hands OS on a Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 from your browser. Plug the board in and press Install.">
-<meta property="og:title" content="hands OS"><meta property="og:description" content="Plug in the board, press Install."><meta property="og:image" content="store.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+<title>hands OS</title>
+<meta name="description" content="A small computer on a 4.3 inch touch board. Plug it in, press Install.">
+<meta property="og:title" content="hands OS"><meta property="og:description" content="A small computer on a 4.3 inch touch board. Plug it in, press Install."><meta property="og:image" content="https://showaibbinnasir.github.io/hands-OS/share.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'">
+<meta name="theme-color" content="#090D18"><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header><a class="brand" href="./"><img src="icon.png" alt=""> hands OS</a><nav><a href="#pc">PC apps</a><a href="https://github.com/showaibbinnasir/hands-OS">GitHub</a></nav></header>
+<body class="index">
+<header class="statusbar"><b id="clock"></b><span id="date"></span><span class="gap"></span><a href="#install">Install</a><a href="make.html">Make a game</a><a href="https://github.com/showaibbinnasir/hands-OS">GitHub</a><i class="deco" data-i="wifi-high"></i><i class="deco" data-i="lightning"></i></header>
 <main>
-<section class="hero">
-  <div class="words"><h1>Plug it in.<br>Press install.</h1><p>hands OS turns the Waveshare 4.3 inch touch board into a small computer with games, music, weather, a remote and an App Store.</p><p class="small" id="ver"></p></div>
-  <div class="screen"><span></span><img src="store.png" width="800" height="480" alt="The App Store of hands OS on the board"></div>
+<section class="home" id="home" aria-label="hands OS home screen">
+  <div class="wall"></div><div class="wall"></div>
+  <div class="strip"><div class="track" id="track"></div><span id="appname"></span></div>
+  <div class="stage" id="stage"><div class="say"><h1>hands OS</h1><p>Turns a 4.3 inch touch board into a small computer.</p></div></div>
+  <a class="down" href="#install" aria-label="Further down" data-i="caret-down"></a>
 </section>
-<section class="setup">
-  <div id="box" class="card"><noscript>This page needs JavaScript to reach your board.</noscript></div>
-  <figure class="card"><div class="photo"><img src="board.jpg" alt="The back of the board. The port for installing is the upper one on the left, marked USB TO UART. RESET and BOOT are at the top."><b class="m uart"></b><b class="m boot"></b><b class="m reset"></b></div><figcaption><span class="k a">USB TO UART: the cable goes here</span><span class="k b">RESET and BOOT: only if the page asks for them</span></figcaption></figure>
+<div class="wrap">
+<section class="part" id="install">
+  <h2>Install</h2><p class="lead">For the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3. You only need its USB cable.</p>
+  <div class="setup">
+    <div id="box" class="card"><noscript>This page needs JavaScript to reach your board.</noscript></div>
+    <figure class="card"><div class="photo"><img src="board.jpg" width="1024" height="590" alt="The back of the board. The port for installing is the upper one on the left, marked USB TO UART. RESET and BOOT are at the top."><b class="m uart"></b><b class="m boot"></b><b class="m reset"></b></div><figcaption><span class="k a">USB TO UART: the cable goes here</span><span class="k b">RESET and BOOT: only if the page asks for them</span></figcaption></figure>
+  </div>
+  <div class="tiles">
+    <div class="tile g" data-i="shield-check"><h3>Checked first</h3><p>The page looks at your board before it writes anything, and stops if it is a different one.</p></div>
+    <div class="tile b" data-i="wifi-high"><h3>Only once by cable</h3><p>After this, new versions come over Wi-Fi. Open Settings, then Version.</p></div>
+    <div class="tile c" data-i="arrows-clockwise"><h3>Also a rescue</h3><p>If hands OS doesn't start any more, connect the board here and choose Repair. Your songs and apps stay.</p></div>
+  </div>
 </section>
-<section class="tiles">
-  <div class="tile g" data-i="shield-check"><h3>Checked first</h3><p>The page looks at your board before it writes anything, and stops if it is a different one.</p></div>
-  <div class="tile b" data-i="wifi-high"><h3>Only once by cable</h3><p>After this, new versions come over Wi-Fi. Open Settings, then Version.</p></div>
-  <div class="tile c" data-i="arrows-clockwise"><h3>Also a rescue</h3><p>If hands OS doesn't start any more, connect the board here and choose Repair. Your songs and apps stay.</p></div>
+<section class="part" id="make">
+  <div class="banner amb"><div><h2>Make a game</h2><p>Start with a file that already runs. No board needed, and no experience either.</p><div class="row"><a class="btn ink" href="make.html" data-i="book-open">Open the guide</a><a class="btn crm" href="files/hands-OS-starter-game.zip" download data-i="download-simple">Starter file</a></div></div><div class="device"><img src="pics/pc_changed.webp" width="1400" height="840" loading="lazy" alt="A game running in handsDeveloper"></div></div>
+  <ol class="four">
+    <li><a href="make.html#s1"><i data-i="file-zip"></i><b>Get the starter</b><span>A small, complete game</span></a></li>
+    <li><a href="make.html#s2"><i data-i="folder-open"></i><b>Drag it in</b><span>It plays at once</span></a></li>
+    <li><a href="make.html#s3"><i data-i="code"></i><b>Make it yours</b><span>Save, and it starts again</span></a></li>
+    <li><a href="make.html#s6"><i data-i="rocket-launch"></i><b>Publish</b><span>To every board</span></a></li>
+  </ol>
 </section>
-<section class="pc" id="pc">
+<section class="part" id="pc">
   <h2>For your PC</h2>
   <p class="lead">Two free Windows apps that work with hands OS. The board runs fine without them.</p>
   <div class="two">
     <article class="card app">
-      <div class="pic blu"><img src="developer.png" width="1000" height="600" loading="lazy" alt="handsDeveloper with a game running next to its name, logo and description"></div>
+      <div class="pic blu"><img src="pics/pc_page.webp" width="1400" height="840" loading="lazy" alt="handsDeveloper with a game running next to its name, logo and description"></div>
       <div class="top"><div class="round blu" data-i="code"></div><div><h3>handsDeveloper</h3><p>Make games and tools for the board</p></div></div>
-      <p class="note">Start from a small app that already runs, play it as the board does, let it be checked, and publish it in the App Store.</p>
-      <div class="row"><a class="btn amb" id="dev" data-i="download-simple" href="https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper">Download</a><span class="note" id="devinfo">For Windows</span></div>
-      <details><summary>How to start</summary><ol><li>Open the file you downloaded. Windows may say it doesn't know the publisher: choose <b>More info</b>, then <b>Run anyway</b>.</li><li>Press <b>New app</b>, or drop in an app you already have.</li><li>To publish, sign in with your GitHub account. The app shows you how.</li></ol></details>
+      <p class="note">Play your app as the board does, let it be checked, and publish it in the App Store.</p>
+      <div class="row"><a class="btn amb dev" data-i="download-simple" href="https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper">Download</a><span class="note" id="devinfo">For Windows</span></div>
+      <details><summary>How to start</summary><ol><li>Open the file you downloaded. Windows may say it doesn't know the publisher: choose <b>More info</b>, then <b>Run anyway</b>.</li><li>Drag the <a href="files/hands-OS-starter-game.zip" download>starter file</a> into <b>My apps</b>.</li><li>Follow the <a href="make.html">guide</a>.</li></ol></details>
     </article>
     <article class="card app">
-      <div class="pic amb"><img src="agents.png" width="800" height="480" loading="lazy" alt="The board asks whether Claude Code may build a project"></div>
+      <div class="pic amb"><img src="pics/agents.webp" width="800" height="480" loading="lazy" alt="The board asks whether Claude Code may build a project"></div>
       <div class="top"><div class="round amb" data-i="hand-palm"></div><div><h3>hands Agents</h3><p>Answer your AI agent from the board</p></div></div>
       <p class="note">Claude Code or GitHub Copilot wants to run something? The board shows what it is, and you allow or refuse it there.</p>
-      <div class="row"><a class="btn amb" id="agents" data-i="download-simple" href="files/hands-Agents.zip" download>Download</a><span class="note" id="agentsinfo">For Windows, needs Python 3</span></div>
+      <div class="row"><a class="btn amb" data-i="download-simple" href="files/hands-Agents.zip" download>Download</a><span class="note" id="agentsinfo">For Windows, needs Python 3</span></div>
       <details><summary>How to start</summary><ol><li>Install Python 3 from <a href="https://www.python.org/downloads/">python.org</a> if you don't have it.</li><li>Unpack the zip file. Open the folder and double-click <b>hands Agents</b>.</li><li>Connect the board with the port marked <b>USB TO UART</b>.</li><li>Turn on Claude Code or GitHub Copilot in the window, then restart that agent.</li><li>Press <b>Try it</b>. The board shows a pretend request.</li></ol></details>
     </article>
   </div>
 </section>
-<section class="more">
+<section class="part more" id="know">
   <h2>Good to know</h2>
   <details><summary>Which board do I need?</summary><p>The Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3, with or without the camera, with chip version 3.0 or newer. Other boards look similar but have another screen. The page can check the chip and its memory, but not the screen.</p></details>
-  <details><summary>Which browsers work?</summary><p>Chrome, Edge and Firefox (151 or newer) on a computer. Safari, phones and tablets can't reach boards over USB.</p></details>
-  <details><summary>What is new in this version?</summary><p id="news"></p></details>
+  <details><summary>Which browsers can install it?</summary><p>Chrome, Edge and Firefox (151 or newer) on a computer. Safari, phones and tablets can't reach boards over USB.</p></details>
+  <details><summary>What is new in version <span class="ver"></span>?</summary><p id="news"></p></details>
   <details><summary>Does anything leave my computer?</summary><p>No. The page downloads hands OS and writes it to the board over the cable. It collects nothing.</p></details>
   <details><summary>Something went wrong. What did it do?</summary><p>This is what the page and the board said to each other. Send it along when you ask for help on <a href="https://github.com/showaibbinnasir/hands-OS/issues">GitHub</a>.</p><button class="btn dim" id="copylog">Copy it</button><pre id="log"></pre></details>
 </section>
+</div>
 </main>
-<footer>Project by Haider × Showaib. Uses <a href="https://github.com/espressif/esptool-js">esptool-js</a>, <a href="https://phosphoricons.com">Phosphor</a> and <a href="https://github.com/erikdkennedy/figtree">Figtree</a>.</footer>
+<footer><p>Project by Haider × Showaib. <a href="https://github.com/showaibbinnasir/hands-OS">Code on GitHub</a></p><p>Uses <a href="https://github.com/espressif/esptool-js">esptool-js</a>, <a href="https://phosphoricons.com">Phosphor</a>, <a href="https://github.com/erikdkennedy/figtree">Figtree</a> and <a href="https://www.lua.org">Lua</a>. <a href="https://github.com/showaibbinnasir/hands-OS/tree/main/licenses">Licences</a></p></footer>
+<section class="page" id="app-store" aria-label="App Store">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>App Store</h2></div>
+  <div class="pagebody"><p class="lead">Games and tools, straight onto the board over Wi-Fi.</p><div class="shots n3"><img src="pics/store.webp" width="800" height="480" loading="lazy" alt="The front page of the App Store"><img src="pics/store_app.webp" width="800" height="480" loading="lazy" alt="One app with its size, version and screenshots"><img src="pics/store_mine.webp" width="800" height="480" loading="lazy" alt="Installed apps, with the free space on the board and on the memory card"></div><ul class="facts"><li data-i="storefront"><b>For everyone</b><span>Anyone can publish a game here. Every one is tested before it appears.</span></li><li data-i="folder"><b>Board or memory card</b><span>You choose where an app goes, and see how much room is left.</span></li><li data-i="arrows-clockwise"><b>Updates and removing</b><span>A newer version shows up by itself. Removing gives the space back.</span></li></ul><div class="row mid"><a class="btn amb" href="make.html" data-i="code">Make your own</a></div></div>
+</section>
+<section class="page" id="app-games" aria-label="Games">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Games</h2></div>
+  <div class="pagebody"><p class="lead">Seven games come with hands OS. More are in the App Store.</p><div class="shots n1"><img src="pics/games.webp" width="800" height="480" loading="lazy" alt="The games on the home screen"></div><ul class="facts"><li data-i="game-controller"><b>Built in</b><span>Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe.</span></li><li data-i="storefront"><b>From the store</b><span>Installed games line up next to them. Games on a memory card come and go with it.</span></li><li data-i="music-notes"><b>With your music</b><span>Songs keep playing under a game, and saved games survive updates.</span></li></ul><p class="fine">The built-in games are by <a href="https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming">Haider-Ontor</a>.</p></div>
+</section>
+<section class="page" id="app-robo" aria-label="RoboStart">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>RoboStart</h2></div>
+  <div class="pagebody"><p class="lead">First steps in robotics. Pick a part, see where each wire goes, try it.</p><div class="shots n3"><img src="pics/robostart_parts.webp" width="800" height="480" loading="lazy" alt="Choosing a part"><img src="pics/robostart_wiring.webp" width="800" height="480" loading="lazy" alt="The 3D board shows where the wire goes"><img src="pics/robostart_led.webp" width="800" height="480" loading="lazy" alt="Trying the LED"></div><ul class="facts"><li data-i="robot"><b>Parts</b><span>LED, servo, ultrasonic sensor and button. More are coming.</span></li><li data-i="cpu"><b>A 3D model of this very board</b><span>Turn it with a finger. It shows which pins are free, in use or needed by the board.</span></li><li data-i="shield-check"><b>Careful with your parts</b><span>The pins stay off until you tap Start, and it warns when a wire sits in the wrong hole.</span></li></ul></div>
+</section>
+<section class="page" id="app-remote" aria-label="Remote">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Remote</h2></div>
+  <div class="pagebody"><p class="lead">Build a controller on the screen and use it.</p><div class="shots n1"><img src="pics/remote.webp" width="800" height="480" loading="lazy" alt="Starting a new controller"></div><ul class="facts"><li data-i="hand-pointing"><b>Drag and drop</b><span>Buttons, a joystick, sliders and a number pad go wherever you like.</span></li><li data-i="lightning"><b>Infrared</b><span>Learns the signals of a remote you have, and sends them. Needs a receiver on GPIO 30 and a sender on GPIO 29.</span></li><li data-i="wifi-high"><b>Later</b><span>RF, Bluetooth and Wi-Fi controllers can be designed already. Sending comes later.</span></li></ul></div>
+</section>
+<section class="page" id="app-music" aria-label="Music">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Music</h2></div>
+  <div class="pagebody"><p class="lead">Your MP3 files, from the board or a memory card.</p><div class="shots n3"><img src="pics/player.webp" width="800" height="480" loading="lazy" alt="The player"><img src="pics/music_home.webp" width="800" height="480" loading="lazy" alt="Music on the home screen"><img src="pics/panel.webp" width="800" height="480" loading="lazy" alt="The pull-down panel with the music card"></div><ul class="facts"><li data-i="music-notes"><b>Covers and a halo</b><span>The ring around the cover follows the sound.</span></li><li data-i="folder"><b>Memory card</b><span>Put MP3 files anywhere on a FAT32 card and insert it, even while the board runs.</span></li><li data-i="speaker-high"><b>Speaker</b><span>Sound comes out of the speaker connector on the board.</span></li></ul></div>
+</section>
+<section class="page" id="app-weather" aria-label="Weather">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Weather</h2></div>
+  <div class="pagebody"><p class="lead">A living picture of the forecast, with sound.</p><div class="shots n3"><img src="pics/weather_sun.webp" width="800" height="480" loading="lazy" alt="A sunny day"><img src="pics/weather_rain.webp" width="800" height="480" loading="lazy" alt="Rain"><img src="pics/weather_night.webp" width="800" height="480" loading="lazy" alt="The moon in its real phase"></div><ul class="facts"><li data-i="cloud-sun"><b>Hour by hour</b><span>And the next days. Up to six places, in °C or °F.</span></li><li data-i="sparkle"><b>It moves</b><span>Drifting clouds, rain on the glass, lightning, snow and fog.</span></li><li data-i="speaker-high"><b>You can hear it</b><span>Rain, wind and thunder are made on the board.</span></li></ul><p class="fine">Weather data by <a href="https://open-meteo.com">Open-Meteo</a>.</p></div>
+</section>
+<section class="page" id="app-agents" aria-label="Agents">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Agents</h2></div>
+  <div class="pagebody"><p class="lead">See what an AI agent on your PC wants to do, and answer from the board.</p><div class="shots n1"><img src="pics/agents.webp" width="800" height="480" loading="lazy" alt="The board asks whether Claude Code may build a project"></div><ul class="facts"><li data-i="hand-palm"><b>You decide</b><span>The board shows the command. You allow it, refuse it, or answer on the PC.</span></li><li data-i="shield-check"><b>No answer is never a yes</b><span>If nobody answers, the agent asks on the PC as usual.</span></li><li data-i="usb"><b>Over the cable</b><span>Works with Claude Code and GitHub Copilot, with the small PC app hands Agents.</span></li></ul><div class="row mid"><a class="btn amb" href="#pc" data-i="download-simple">Get hands Agents</a></div></div>
+</section>
+<section class="page" id="app-files" aria-label="Files">
+  <div class="pagebar"><a class="back" href="#home" data-i="caret-left">Home</a><h2>Files</h2></div>
+  <div class="pagebody"><p class="lead">Look through the board and a memory card.</p><div class="shots n2"><img src="pics/files.webp" width="800" height="480" loading="lazy" alt="Free space on the board and the card"><img src="pics/files_select.webp" width="800" height="480" loading="lazy" alt="Choosing several files"></div><ul class="facts"><li data-i="folder"><b>Both places</b><span>A FAT32 card appears as soon as you put it in.</span></li><li data-i="image"><b>Opens things</b><span>Pictures, text and songs.</span></li><li data-i="broom"><b>Tidy up</b><span>Rename and delete, several at once. Make folders on the card.</span></li></ul></div>
+</section>
+<span class="ver" id="known" hidden></span>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 # The install page: https://showaibbinnasir.github.io/hands-OS/
-# Runs when the page or hands Agents changes, and after every release of hands OS or handsDeveloper. Puts the page and the files it installs on the branch gh-pages.
+# Runs when the page, the starters or hands Agents change, and after every release of hands OS or handsDeveloper. Puts the page and the files it installs on the branch gh-pages.
 name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**", "tools/agents/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "tools/agents/**", "developer/core/**", "developer/templates/**", ".github/workflows/site.yml"]
   workflow_run:
     workflows: [Firmware, handsDeveloper]
     types: [completed]
@@ -81,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > /tmp/releases.json
-          python3 site/apps.py /tmp/releases.json tools/agents site/dist/files
+          python3 site/apps.py /tmp/releases.json tools/agents developer/templates site/dist/files
       - run: npm test
         working-directory: site
       - name: Publish
