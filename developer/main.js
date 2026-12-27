@@ -45,7 +45,7 @@ async function checkUpdate(by) {
     if (!r || !newer(r.v, VER())) { setUp({ state: 'latest', next: null }); return up }
     setUp({ state: 'found', next: r.v, notes: r.notes }); if (!app.isPackaged || process.platform !== 'win32') return up
     if (!updater) { updater = require('electron-updater').autoUpdater; updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.on('download-progress', p => setUp({ state: 'loading', pct: Math.round(p.percent) })); updater.on('update-downloaded', () => setUp({ state: 'ready' })); updater.on('error', e => setUp({ state: 'error', error: String(e.message || e).split('\n')[0].slice(0, 160) })) }
-    if (VER() !== app.getVersion()) updater.currentVersion = require('semver').parse(VER()); updater.setFeedURL({ provider: 'generic', url: `https://github.com/${gh.OWNER}/${gh.REPO}/releases/download/${r.tag}` }); await updater.checkForUpdates(); setUp({ state: 'loading', pct: 0 }); await updater.downloadUpdate()
+    if (VER() !== app.getVersion()) updater.currentVersion = new updater.currentVersion.constructor(VER()); updater.setFeedURL({ provider: 'generic', url: `https://github.com/${gh.OWNER}/${gh.REPO}/releases/download/${r.tag}` }); await updater.checkForUpdates(); setUp({ state: 'loading', pct: 0 }); await updater.downloadUpdate()
   } catch (e) { setUp({ state: by === 'user' ? 'error' : 'idle', error: String(e.message || e).slice(0, 160) }) } return up
 }
 

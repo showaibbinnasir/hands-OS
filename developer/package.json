@@ -21,8 +21,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
-    "fflate": "^0.8.2",
-    "semver": "^7.7.3"
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "electron": "^45.8.2",
