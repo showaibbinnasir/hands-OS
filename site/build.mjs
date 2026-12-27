@@ -13,7 +13,10 @@ function md(s) {
   } end(); return o.join('\n')
 }
 const guide = fs.readFileSync('../developer/templates/GUIDE.md', 'utf8').split(/\n## What the store asks for/)[0], pg = fs.readFileSync('dist/make.html', 'utf8'); if (!pg.includes('<!--guide-->')) throw Error('no place for the guide'); fs.writeFileSync('dist/make.html', pg.replace('<!--guide-->', () => md(guide)))
+/* the worker's address is inside make.js */
+const stampJs = () => { const v = createHash('sha256').update(fs.readFileSync('dist/js/play.js')).digest('hex').slice(0, 10), f = 'dist/js/make.js', t = fs.readFileSync(f, 'utf8'); if (!t.includes('js/play.js')) throw Error('no worker in make.js'); fs.writeFileSync(f, t.replace('js/play.js', 'js/play.js?v=' + v)) }; stampJs()
 /* browsers keep files for a while. A stamp in the address makes sure that a new page never meets an old style or script */
 const stamp = f => createHash('sha256').update(fs.readFileSync('dist/' + f)).digest('hex').slice(0, 10)
+fs.writeFileSync('dist/style.css', fs.readFileSync('dist/style.css', 'utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)/g, (_, n) => `url(${n}?v=${stamp(n)})`))
 for (const f of ['index.html', 'make.html']) fs.writeFileSync('dist/' + f, fs.readFileSync('dist/' + f, 'utf8').replace(/(href|src)="(style\.css|js\/\w+\.js)"/g, (_, a, n) => `${a}="${n}?v=${stamp(n)}"`))
 for (const f of fs.readdirSync('dist/js')) console.log(f, fs.statSync('dist/js/' + f).size)
