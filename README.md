@@ -1,12 +1,13 @@
 # hands OS
 
-A small operating system with a touch interface for the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3**: games, music, weather, robotics for beginners, a remote control and an App Store that everyone can publish to. Project by Haider × Showaib.
+A small operating system with a touch interface for the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3**: games, music, weather, robotics for beginners, a remote control and an App Store that everyone can publish to. hands OS is a collaboration of [Showaib](https://github.com/showaibbinnasir) and [Ali Haider Ontor](https://github.com/Haider-Ontor), who made the seven built-in games.
 
 **[Install it from your browser](https://showaibbinnasir.github.io/hands-OS/)** · **[Make a game](https://showaibbinnasir.github.io/hands-OS/make.html)** · [Releases](https://github.com/showaibbinnasir/hands-OS/releases)
 
 ![Home screen](docs/home.png)
 
 - [What it can do](#what-it-can-do)
+- [The seven games](#the-seven-games)
 - [Install it on a board](#install-it-on-a-board)
 - [Make a game or tool](#make-a-game-or-tool)
 - [PC apps](#pc-apps)
@@ -15,6 +16,7 @@ A small operating system with a touch interface for the **Waveshare ESP32-P4-WIF
 - [Build and flash](#build-and-flash)
 - [Releasing an update](#releasing-an-update)
 - [Folders](#folders)
+- [The makers](#the-makers)
 - [Credits](#credits)
 
 ## What it can do
@@ -23,7 +25,7 @@ A small operating system with a touch interface for the **Waveshare ESP32-P4-WIF
 | --- | --- |
 | **Home** | A row of apps with a preview of each. Pull down from the top for Wi-Fi, Bluetooth, night mode, brightness, volume and the song that plays |
 | **App Store** | Games and tools from the [`store`](store/README.md) folder here. Installs on the board or a memory card, shows the free space of both, updates and removes |
-| **Games** | Seven built-in games: Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Games from the store line up next to them. Music keeps playing underneath, and saves survive updates |
+| **Games** | [Seven built-in games](#the-seven-games): Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Games from the store line up next to them. Music keeps playing underneath, and saves survive updates |
 | **RoboStart** | First steps in robotics, without code. Pick an LED, servo, ultrasonic sensor or button, see on a 3D model of this very board where each wire goes, and try it right away |
 | **Remote** | Design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote |
 | **Music** | MP3 files from the board or a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat |
@@ -65,6 +67,21 @@ The model turns under your finger and marks which pins are free, in use, or need
 | ![Remote](docs/remote.png) | ![Agents](site/public/pics/agents.webp) | ![Files](docs/files.png) |
 
 Infrared needs a receiver on GPIO 30 and a sender on GPIO 29. Controllers for RF, Bluetooth and Wi-Fi can be designed and tried on the screen; sending comes later.
+
+## The seven games
+
+All of them are made by **[Ali Haider Ontor](https://github.com/Haider-Ontor)**, written from scratch in C for this board. The code is in [ESP32-P4-4.3-Touch-Gaming](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming).
+
+| Iron Bastion | Touch Cricket | Brawlers '87 |
+| --- | --- | --- |
+| ![Iron Bastion](site/public/pics/game_tower.webp) | ![Touch Cricket](site/public/pics/game_cricket.webp) | ![Brawlers '87](site/public/pics/game_brawlers.webp) |
+| Tower defence. Build turrets along the road and stop the monsters, 62 levels | Bat, bowl and set your own field. 15 national teams, 1 to 50 overs | A fighter in the style of the old arcades, 14 opponents. Play as Haider or Showaib |
+| **Starfall** | **Hollowroot** | **Chess** |
+| ![Starfall](site/public/pics/game_starfall.webp) | ![Hollowroot](site/public/pics/game_hollowroot.webp) | ![Chess](site/public/pics/game_chess.webp) |
+| Space shooter. Five sectors, each with a boss at the end | Gather by day, build a house, and get through the night in an old jungle | Six levels, from easy to master |
+| **Tic-Tac-Toe** | | |
+| ![Tic-Tac-Toe](site/public/pics/game_ttt.webp) | | |
+| Against the board, or two players on one screen | | |
 
 ## Install it on a board
 
@@ -236,6 +253,15 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `tools/agents` | The Windows helper for the Agents app |
 | `tools/sim` | Runs the screens on a Linux PC and saves pictures (needs LVGL 9.5.0 cloned into `lvgl/`, then `python3 gen.py && ninja && mkdir -p out && ./sim s1.txt`) |
 | `tools/art` | Makes the backgrounds, fonts, icons and the 3D board (`board.glb`, `gen_robo.py`) |
+
+## The makers
+
+| [Showaib](https://github.com/showaibbinnasir) | [Ali Haider Ontor](https://github.com/Haider-Ontor) |
+| --- | --- |
+| <img src="site/public/pics/by_showaib.webp" width="160" alt="Showaib as a fighter in Brawlers '87"> | <img src="site/public/pics/by_haider.webp" width="160" alt="Haider as a fighter in Brawlers '87"> |
+| hands OS, the App Store and the PC apps | All seven built-in games |
+
+The pictures are their fighters in Brawlers '87.
 
 ## Credits
 
