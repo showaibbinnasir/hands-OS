@@ -1,5 +1,5 @@
 // Builds the website into dist/. Only the parts of the install library for the ESP32-P4 are kept.
-import { build } from 'esbuild'; import fs from 'fs'; import { color, E } from './src/color.js'
+import { createHash } from 'crypto'; import { build } from 'esbuild'; import fs from 'fs'; import { color, E } from './src/color.js'
 fs.rmSync('dist', { recursive: true, force: true }); fs.cpSync('public', 'dist', { recursive: true })
 const others = { name: 'only-p4', setup(b) { b.onResolve({ filter: /esp-flasher-stub\/.+\.json$/ }, a => a.path.includes('esp32p4') ? undefined : { path: a.path, namespace: 'none' }); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'throw Error("not for this board")', loader: 'js' })) } }
 await build({ entryPoints: { app: 'src/app.js', make: 'src/make.js', play: 'src/play.js' }, bundle: true, minify: true, format: 'esm', splitting: true, outdir: 'dist/js', target: 'es2022', plugins: [others], loader: { '.json': 'json', '.lua': 'text', '.md': 'text' }, external: ['module', 'fs', 'path', 'url', 'crypto', 'node:*'], legalComments: 'linked', logLevel: 'warning' })
@@ -13,4 +13,7 @@ function md(s) {
   } end(); return o.join('\n')
 }
 const guide = fs.readFileSync('../developer/templates/GUIDE.md', 'utf8').split(/\n## What the store asks for/)[0], pg = fs.readFileSync('dist/make.html', 'utf8'); if (!pg.includes('<!--guide-->')) throw Error('no place for the guide'); fs.writeFileSync('dist/make.html', pg.replace('<!--guide-->', () => md(guide)))
+/* browsers keep files for a while. A stamp in the address makes sure that a new page never meets an old style or script */
+const stamp = f => createHash('sha256').update(fs.readFileSync('dist/' + f)).digest('hex').slice(0, 10)
+for (const f of ['index.html', 'make.html']) fs.writeFileSync('dist/' + f, fs.readFileSync('dist/' + f, 'utf8').replace(/(href|src)="(style\.css|js\/\w+\.js)"/g, (_, a, n) => `${a}="${n}?v=${stamp(n)}"`))
 for (const f of fs.readdirSync('dist/js')) console.log(f, fs.statSync('dist/js/' + f).size)
