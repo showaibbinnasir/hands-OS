@@ -77,13 +77,14 @@ static uint32_t *card_of(const uint8_t *jpg, uint32_t n)         // the cover as
     if (!ok && o) { BIG_FREE(o); o = NULL; }
     return o;
 }
+#define HEAD 4096                                  // the list of 60 files takes 1928 bytes, and "info" comes right after it
 static void look_into(int v, const char *root)
 {
-    char d[40]; dir_of(v, root, d, sizeof d); DIR *D = opendir(d); struct dirent *e; uint8_t *h = BIG_ALLOC(2048);
+    char d[40]; dir_of(v, root, d, sizeof d); DIR *D = opendir(d); struct dirent *e; uint8_t *h = BIG_ALLOC(HEAD);
     while (D && h && I.n < INST_MAX && (e = readdir(D))) {
         size_t n = strlen(e->d_name); if (n < 5 || n > 24 || strcmp(e->d_name + n - 4, ".hap")) continue;
         inst_t *t = I.a + I.n; memset(t, 0, sizeof *t); snprintf(t->path, sizeof t->path, "%s/%.24s", d, e->d_name); struct stat s; FILE *f = stat(t->path, &s) ? NULL : fopen(t->path, "rb"); if (!f) continue;
-        n = fread(h, 1, 2048, f); t->vol = v; t->size = s.st_size; bool ok = hap_info(h, n, s.st_size, &t->i); uint32_t at, len;
+        n = fread(h, 1, HEAD, f); t->vol = v; t->size = s.st_size; bool ok = hap_info(h, n, s.st_size, &t->i); uint32_t at, len;
         for (int i = 0; ok && i < I.n; i++) if (!strcmp(I.a[i].i.id, t->i.id)) ok = false;                  // the same app twice: the board's own copy counts
         if (ok) {
             for (int i = 0; i < st_ninst; i++) if (!strcmp(st_inst[i].path, t->path) && !strcmp(st_inst[i].i.ver, t->i.ver) && st_inst[i].size == t->size) { t->icon = st_inst[i].icon; t->card = st_inst[i].card; }      // nothing new: keep its pictures
