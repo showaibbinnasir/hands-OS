@@ -13,8 +13,10 @@ Race five rivals through sunset beaches, a neon city, alpine tunnels and a hot c
 - Hold BRAKE while steering at speed to drift. Drifting fills the nitro.
 - Tap NITRO once to burn, tap again to save the rest. Hit a car while burning for a takedown.
 - Stay right behind a car for a little extra speed. Vans are heavy: hitting one costs you more.
+- Every big takedown plays in slow motion. Tap the screen to skip it.
+- The mini map shows the road around you: colored dots are rivals, the flashing one is the police, small grey marks are traffic.
 - Pass traffic closely for a near miss. Too much trouble brings the police.
 - Finish in the top 3 to open the next race.
 
-**Version:** 1.1
+**Version:** 1.3
 **Kind:** game
