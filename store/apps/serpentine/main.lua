@@ -20,9 +20,9 @@ LEVELS = {
 }
 -- sky: top and horizon. floor: two squares. side: the two sides of a wall. top, edge: its top and the line along it
 LOOKS = {
-  meadow = { sky = {0x2F9BE8,0xC9F0FF}, fog = 0xBFE6D2, floor = {0x7CCB55,0x6CBD49}, side = {0xB9824E,0x9A6A3E}, top = 0xE8B878, edge = 0xFFE3B0, hill = "hills", sun = 0xFFF7D0, deco = "flower" },
-  dune   = { sky = {0x4A5FC0,0xFFD09A}, fog = 0xF6C795, floor = {0xEDB56E,0xE2A75F}, side = {0xC4573F,0xA44536}, top = 0xF08A5C, edge = 0xFFD0A0, hill = "mesa", sun = 0xFFF0C0, deco = "rock" },
-  snow   = { sky = {0x4C7FD8,0xE6F2FF}, fog = 0xDCE9F8, floor = {0xEEF5FF,0xDDE9F8}, side = {0x5C86C8,0x466CAA}, top = 0xA8CBF6, edge = 0xFFFFFF, hill = "alps", sun = 0xFFFFFF, deco = "rock" },
+  meadow = { sky = {0x2F9BE8,0xC9F0FF}, fog = 0xB4DDB4, floor = {0x66AE48,0x5CA340}, side = {0xB9824E,0x9A6A3E}, top = 0xE8B878, edge = 0xFFE3B0, hill = "hills", sun = 0xFFF7D0, deco = "flower", grass = 1 },
+  dune   = { sky = {0x4A5FC0,0xFFD09A}, fog = 0xF6C795, floor = {0xEDB56E,0xE2A75F}, side = {0xC4573F,0xA44536}, top = 0xF08A5C, edge = 0xFFD0A0, hill = "mesa", sun = 0xFFF0C0, deco = "rock", grass = .16, dry = 0xC79A3E },
+  snow   = { sky = {0x4C7FD8,0xE6F2FF}, fog = 0xDCE9F8, floor = {0xEEF5FF,0xDDE9F8}, side = {0x5C86C8,0x466CAA}, top = 0xA8CBF6, edge = 0xFFFFFF, hill = "alps", sun = 0xFFFFFF, deco = "rock", grass = .12, dry = 0xE4F0FF },
   neon   = { sky = {0x070620,0x7A2C8C}, fog = 0x3A1E5E, floor = {0x1B1A38,0x232248}, side = {0x2A2F78,0x3A2468}, top = 0x3C3E9C, edge = 0x29E0FF, hill = "city", sun = 0xF1F4FF, deco = "dot", night = true },
   lcd    = { sky = {0xB4C68E,0xC3D49C}, fog = 0xB9CB93, floor = {0xB6C890,0xAABD84}, side = {0x4A5638,0x3C472C}, top = 0x5E6B48, edge = 0x2A331E, hill = nil, sun = nil, deco = "dot", retro = true },
 }
@@ -32,7 +32,7 @@ KINDS = { { "DOUBLE SCORE", 0xFFC21A, 12 }, { "SLOW MOTION", 0x5A9AFF, 7 }, { "G
 -- 2. BASICS ----------------------------------------------------------
 -- how big every picture is: file, width, height, frames in the file, first frame, width of what is drawn
 local PICS = {
-  apple = { { "apple1", 170, 178, 1, 0, 170 }, { "apple2", 126, 132, 1, 0, 126 }, { "apple3", 94, 98, 2, 0, 94 }, { "apple3", 94, 98, 2, 1, 70 }, { "apple4", 52, 54, 4, 0, 52 }, { "apple4", 52, 54, 4, 1, 38 }, { "apple4", 52, 54, 4, 2, 28 }, { "apple4", 52, 54, 4, 3, 20 } },
+  apple = { { "apple1", 150, 157, 1, 0, 150 }, { "apple2", 112, 117, 1, 0, 112 }, { "apple3", 82, 86, 2, 0, 82 }, { "apple3", 82, 86, 2, 1, 60 }, { "apple4", 44, 46, 4, 0, 44 }, { "apple4", 44, 46, 4, 1, 32 }, { "apple4", 44, 46, 4, 2, 24 }, { "apple4", 44, 46, 4, 3, 18 } },
   gem = { { "gem1", 104, 108, 5, 0, 104 }, { "gem2", 74, 77, 5, 0, 74 }, { "gem3", 52, 54, 5, 0, 52 }, { "gem4", 36, 37, 5, 0, 36 }, { "gem5", 24, 25, 5, 0, 24 } },
   bug = { { "bug1", 112, 67, 8, 0, 112 }, { "bug2", 78, 47, 8, 0, 78 }, { "bug3", 54, 33, 8, 0, 54 }, { "bug4", 36, 22, 8, 0, 36 }, { "bug5", 24, 14, 8, 0, 24 } },
   head = { { "head1", 116, 67, 8, 0, 116 }, { "head2", 82, 47, 8, 0, 82 }, { "head3", 56, 32, 8, 0, 56 }, { "head4", 38, 22, 8, 0, 38 }, { "head5", 24, 14, 8, 0, 24 } },
@@ -43,12 +43,14 @@ local PICS = {
   hills = { { "hills", 400, 42, 8, 0, 400 } },
   mesa = { { "mesa", 400, 38, 8, 0, 400 } },
   city = { { "city", 400, 40, 8, 0, 400 } },
+  grass = { { "grass1", 104, 60, 4, 0, 104 }, { "grass2", 68, 39, 4, 0, 68 }, { "grass3", 44, 25, 4, 0, 44 }, { "grass4", 28, 16, 4, 0, 28 }, { "grass5", 17, 10, 4, 0, 17 } },
+  carpet = { { "carpet", 400, 19, 8, 0, 400 } },
   wLogo = { { "wLogo", 435, 65, 1, 0, 435 } },
   wClear = { { "wClear", 378, 54, 1, 0, 378 } },
   wOver = { { "wOver", 336, 54, 1, 0, 336 } },
   wOuch = { { "wOuch", 200, 59, 1, 0, 200 } },
 }
-FILES = { "alps", "apple1", "apple2", "apple3", "apple4", "bluh1", "bluh2", "bluh3", "bug1", "bug2", "bug3", "bug4", "bug5", "city", "gem1", "gem2", "gem3", "gem4", "gem5", "head1", "head2", "head3", "head4", "head5", "hills", "me", "mesa", "redh1", "redh2", "redh3", "wClear", "wLogo", "wOuch", "wOver" }
+FILES = { "alps", "apple1", "apple2", "apple3", "apple4", "bluh1", "bluh2", "bluh3", "bug1", "bug2", "bug3", "bug4", "bug5", "carpet", "city", "gem1", "gem2", "gem3", "gem4", "gem5", "grass1", "grass2", "grass3", "grass4", "grass5", "head1", "head2", "head3", "head4", "head5", "hills", "me", "mesa", "redh1", "redh2", "redh3", "wClear", "wLogo", "wOuch", "wOver" }
 local rect, rrect, circle, ring, line, tri, text, sprite, draw, tone = rect, rrect, circle, ring, line, tri, text, sprite, draw, tone
 local floor, abs, min, max, rnd, sin, cos, pi = floor, abs, min, max, rnd, sin, cos, pi
 local WHITE, BLACK, GLASS, SOFT, LIME, GOLD, CORAL, SKY = 0xFFFFFF, 0, 0x0C1826, 0x9FB4C8, 0xA8F03C, 0xFFC93C, 0xFF5A5F, 0x4CC3FF
@@ -103,10 +105,11 @@ local function pop(t) t = max(0, min(1, t)) local s = t - 1 return 1 + 2.7 * s ^
 local function near_angle(a) return (a + pi) % (2 * pi) - pi end
 
 -- 3. THE FIELD ---------------------------------------------------------
+long, tufts, patch = {}, {}, {}
 local G, cells, deco, boxed, L, lv = {}, {}, {}, false, LOOKS.meadow, LEVELS[1]
-local FAR = 11
+local FAR = 18                                                 -- how far you can see, in squares
 local shade = {}                                                -- every color, mixed with the haze for each distance
-local function hazy(name, c) local t = {} for d = 0, FAR * 3 + 6 do t[d] = blend(c, L.fog, min(.96, (d / 3 / FAR) ^ 1.6)) end shade[name] = t end
+local function hazy(name, c) local t = {} for d = 0, FAR * 3 + 6 do t[d] = blend(c, L.fog, min(.9, (d / 3 / FAR) ^ 1.9)) end shade[name] = t end
 local function boxes(l) local t = {} local w = l.walls if w == "box" then w = { "box" } end for _, b in ipairs(w) do if b == "box" then for _, q in ipairs { {0,0,W,1}, {0,H-1,W,1}, {0,1,1,H-2}, {W-1,1,1,H-2} } do t[#t + 1] = q end else t[#t + 1] = b end end return t, w[1] == "box" end
 local function solid(x, y)
   x, y = floor(x), floor(y) if boxed and (x < 0 or y < 0 or x >= W or y >= H) then return true end
@@ -122,12 +125,20 @@ local function field(n)
     for v = y, y + h - 1 do e = e or open(x + w, v) o = o or open(x - 1, v) end for u = x, x + w - 1 do s = s or open(u, y + h) n = n or open(u, y - 1) end
     cells[#cells + 1] = { x + w / 2, y + h / 2, e, s, o, n, w / 2, h / 2 }
   end
+  long, tufts, patch = {}, {}, {}
   for _, q in ipairs(b) do
-    if q[3] >= q[4] then for y = q[2], q[2] + q[4] - 1 do for x = q[1], q[1] + q[3] - 1, 2 do chunk(x, y, min(2, q[1] + q[3] - x), 1) end end
-    else for x = q[1], q[1] + q[3] - 1 do for y = q[2], q[2] + q[4] - 1, 2 do chunk(x, y, 1, min(2, q[2] + q[4] - y)) end end end
+    local flat, two = q[3] >= q[4], min(q[3], q[4]) == 2 and 2 or 1
+    for r = 0, (flat and q[4] or q[3]) - 1, two do for p = 0, (flat and q[3] or q[4]) - 1, 6 do      -- far away one long piece is drawn, near you its short ones
+      local n = min(6, (flat and q[3] or q[4]) - p) local x, y = flat and q[1] + p or q[1] + r, flat and q[2] + r or q[2] + p
+      cells = {} chunk(x, y, flat and n or two, flat and two or n) local big = cells[1] cells = {}
+      for u = 0, n - 1, 2 do local m = min(2, n - u) chunk(flat and x + u or x, flat and y or y + u, flat and m or two, flat and two or m) end
+      big.parts = cells long[#long + 1] = big
+    end end
   end
-  for y = 0, H - 1 do for x = 0, W - 1 do if not G[y * W + x] and rnd() < .11 then deco[#deco + 1] = { x + .2 + rnd() * .6, y + .2 + rnd() * .6, rnd(3) } end end end
-  shade = {} hazy("top", L.top) hazy("s1", L.side[1]) hazy("s2", L.side[2]) hazy("edge", L.edge) hazy("sq", L.floor[2]) hazy("d1", dim(L.side[1], .8)) hazy("d2", dim(L.side[2], .8))
+  for y = 0, H - 1 do for x = 0, W - 1 do local i = y * W + x patch[i] = (rnd() + sin(x * .9) * .3 + cos(y * 1.1 + x * .4) * .3) > .62
+    if L.grass and not G[i] then local t = {} for k = 1, 3 do if rnd() < L.grass * .66 then t[#t + 1] = x + .08 + rnd() * .84 t[#t + 1] = y + .08 + rnd() * .84 end end tufts[i] = t end end end
+  for y = 0, H - 1 do for x = 0, W - 1 do if not G[y * W + x] and rnd() < (L.grass == 1 and .07 or .1) then deco[#deco + 1] = { x + .2 + rnd() * .6, y + .2 + rnd() * .6, rnd(3) } end end end
+  shade = {} hazy("top", L.top) hazy("s1", L.side[1]) hazy("s2", L.side[2]) hazy("edge", L.edge) hazy("sq", L.floor[2]) hazy("shadow", blend(L.floor[2], L.night and BLACK or 0x10203A, L.night and .4 or .42)) hazy("d1", dim(L.side[1], .8)) hazy("d2", dim(L.side[2], .8))
 end
 
 -- 4. THE SNAKES ----------------------------------------------------------
@@ -162,11 +173,11 @@ local function free(far)                                         -- an empty squ
   return lv.at[1] + .5, lv.at[2] + .5
 end
 local function begin(keep)                                      -- put the snake on the start of the level
-  local at = lv.at me = snake(at[1] + .5, at[2] + .5, at[3] * pi / 2, keep or 6, LIME) me.turn = 0
+  local at = lv.at me = snake(at[1] + .5, at[2] + .5, at[3] * pi / 2, keep or 6, 0x52C832) me.turn = 0
   want, sprint, jam, gulp, combo, comboT = 0, false, 0, 0, 0, 0
 end
 local function newlevel(n, demo)
-  level = n field(endless and (n - 1) % #LEVELS + 1 or n) fx, words, apples, foes, bug, gem, later = {}, {}, {}, {}, nil, nil, {} gemT, bugT, eaten, hurt = 9, 0, 0, false eco = #cells > 70 and 2 or #cells > 40 and 1 or 0
+  level = n field(endless and (n - 1) % #LEVELS + 1 or n) fx, words, apples, foes, bug, gem, later = {}, {}, {}, {}, nil, nil, {} gemT, bugT, eaten, hurt = 9, 0, 0, false eco = (#long > 34 or lv.foes > 1) and 2 or (L.grass == 1 or #long > 12) and 1 or 0
   begin() apples = {} for i = 1, 2 do local x, y = free() apples[i] = { x, y, real } end
   for i = 1, demo and 1 or lv.foes do local x, y = free(9) foes[i] = snake(floor(x) + .5, floor(y) + .5, rnd(0, 3) * pi / 2, 5, FOES[i]) foes[i].id = i for k = 0, 1023 do foes[i].tx[k], foes[i].ty[k] = foes[i].x, foes[i].y end end
 end
@@ -177,19 +188,24 @@ local function say(s, c, big) table.insert(words, 1, { s, c or WHITE, 0, big }) 
 local ca, sa, HOR, F, CH = 1, 0, 170, 446, 1
 local eco, calm, YB = 0, 0, 480
 local px, py = {}, {}
-local function poly(n, c, up)                                        -- fills a shape row by row. px and py hold its corners
-  local a, b = 9999, -9999 for i = 1, n do local y = py[i] if y < a then a = y end if y > b then b = y end end
-  if a < 0 then a = 0 end if b > YB then b = YB end a, b = floor(a + .5), floor(b + .5) if b <= a then return end
-  local st = b - a > 60 and 4 or b - a > 30 and 3 or b - a > 7 and 2 or 1
-  for y = a, b - 1, st do
-    local q, l, r = y + st * .5, 9999, -9999 if q > b then q = b - .1 end
-    local x0, y0 = px[n], py[n]
-    for i = 1, n do
-      local x1, y1 = px[i], py[i]
-      if (y0 <= q) ~= (y1 <= q) then local x = x0 + (x1 - x0) * (q - y0) / (y1 - y0) if x < l then l = x end if x > r then r = x end end
-      x0, y0 = x1, y1
+local vy = {}
+local function poly(n, c, up)                                    -- fills a shape from top to bottom, walking down its left and right edge. px and py hold its corners
+  local a, b = 9999, -9999 for i = 1, n do local y = py[i] vy[i] = y if y < a then a = y end if y > b then b = y end end
+  if b < 0 or a > YB then return end if b > YB then b = YB end local e = floor(b + .5) if floor(max(a, 0) + .5) >= e then return end
+  for i = 2, n do local v, j = vy[i], i - 1 while j > 0 and vy[j] > v do vy[j + 1] = vy[j] j = j - 1 end vy[j + 1] = v end      -- heights of the corners in order
+  local tall = b - max(a, 0) local st = tall > 60 and 4 or tall > 30 and 3 or tall > 7 and 2 or 1
+  for i = 1, n - 1 do
+    local u, v = vy[i], vy[i + 1]
+    if v > 0 and u < e and v - u > .05 then
+      local q, l, r, sl, sr = (u + v) * .5, 1e9, -1e9, 0, 0 local x0, y0 = px[n], py[n]
+      for k = 1, n do local x1, y1 = px[k], py[k] if (y0 <= q) ~= (y1 <= q) then local s = (x1 - x0) / (y1 - y0) local x = x0 + s * (q - y0) if x < l then l, sl = x, s end if x > r then r, sr = x, s end end x0, y0 = x1, y1 end
+      local y, z = floor(max(u, 0) + .5), min(e, floor(v + .5))
+      l, r = l + (y + st * .5 - q) * sl, r + (y + st * .5 - q) * sr sl, sr = sl * st, sr * st
+      while y < z do
+        if r > l then if up then rect(l - .6, y - 1, r - l + 1.2, (y + st > z and z - y or st) + 1, c) else rect(l, y, r - l, y + st > z and z - y or st, c) end end
+        y, l, r = y + st, l + sl, r + sr
+      end
     end
-    if r > l then if up then rect(l - .6, y - 1, r - l + 1.2, st + 1, c) else rect(l, y, r - l, y + st > b and b - y or st, c) end end
   end
 end
 local rims = {}                                                -- the bright lines along a wall, drawn after its top
@@ -208,7 +224,7 @@ local function block(c, dx, dy, dist)                            -- one square o
   local d0, s0 = dx * ca + dy * sa, dy * ca - dx * sa
   local hx, hy = c[7], c[8] local ax, bx, ay, by = ca * hx, sa * hx, ca * hy, sa * hy       -- corners: NW, NE, SE, SW
   cd[1], cs[1] = d0 - ax - by, s0 + bx - ay cd[2], cs[2] = d0 + ax - by, s0 - bx - ay cd[3], cs[3] = d0 + ax + by, s0 - bx + ay cd[4], cs[4] = d0 - ax + by, s0 + bx + ay
-  local q = min(39, floor(dist * 3)) local hi = .55
+  local q = min(FAR * 3 + 6, floor(dist * 3)) local hi = .55
   if c[3] and dx < -hx then face(cd[2], cs[2], cd[3], cs[3], 0, hi, shade.s1[q], shade.edge[q], shade.d1[q]) end
   if c[5] and dx > hx then face(cd[4], cs[4], cd[1], cs[1], 0, hi, shade.s1[q], shade.edge[q], shade.d1[q]) end
   if c[4] and dy < -hy then face(cd[3], cs[3], cd[4], cs[4], 0, hi, shade.s2[q], shade.edge[q], shade.d2[q]) end
@@ -229,19 +245,48 @@ local function pic(name, w, frame, x, y, tint, a)                -- the stored p
   local l, b, bd = PICS[name], nil, 1e9 for i = 1, #l do local q = l[i] local d = q[6] > w and q[6] / w or w / q[6] if d < bd then b, bd = q, d end end
   if x + b[2] / 2 < 0 or x - b[2] / 2 > 800 then return end sprite(I[b[1]], b[4], b[5] + frame, x - b[2] / 2, y - b[3], tint or -1, a or 1)
 end
-local function drawball(x, gy, k, r, c, i, fat)                  -- a shiny ball of the body
-  local q = r * k local y = gy - q * .92
-  if q < 2 or x + q < 0 or x - q > 800 or y - q > 480 then return end
-  if q < 7 then circle(x, y, q, c) return end
-  local odd = i % 3 == 0 if not L.retro then rrect(x - q * 1.05, gy - q * .16, q * 2.1, q * .34, q * .17, BLACK, .22) end
-  circle(x, y, q, dim(c, .62)) circle(x - q * .06, y - q * .09, q * .9, odd and dim(c, .84) or c)
-  if q > 12 then circle(x - q * .3, y - q * .42, q * .24, WHITE, .55) if q > 20 then local m = q * .26 tri(x - m, y - q * .1, x + m, y - q * .1, x, y - q * .1 - m * 1.2, dim(c, .7)) tri(x - m, y - q * .1, x + m, y - q * .1, x, y - q * .1 + m * 1.2, dim(c, .7)) end end
+local layer, deco_, band = 0, nil, nil
+local function limb(x, y, r, x1, y1, r1, c)                      -- a tapered piece: both ends have exactly the width of their joint
+  local a, b = r, r1 if a > b then a, b = b, a end line(x, y, x1, y1, a * 2, c)
+  if b > a * 1.03 then
+    local bx, by, sx, sy = x1, y1, x, y if r > r1 then bx, by, sx, sy = x, y, x1, y1 end circle(bx, by, b, c)
+    local dx, dy = bx - sx, by - sy local l = (dx * dx + dy * dy) ^ .5 if l > b * .3 then dx, dy = -dy / l, dx / l
+      tri(sx + dx * a * .9, sy + dy * a * .9, bx + dx * b, by + dy * b, bx, by, c) tri(sx - dx * a * .9, sy - dy * a * .9, bx - dx * b, by - dy * b, bx, by, c) tri(sx + dx * a, sy + dy * a, bx + dx * b, by + dy * b, sx, sy, c) tri(sx - dx * a, sy - dy * a, bx - dx * b, by - dy * b, sx, sy, c) end
+  end
+end
+local function skin(x, gy, r, x1, g1, r1, c, i, o)              -- one piece of a snake, from here to the next joint
+  if r < 1.5 or max(x, x1) + r < 0 or min(x, x1) - r > 800 or gy - r * 2 > 480 then return end
+  local y, y1, m = gy - r * .92, g1 - r1 * .92, r + r1
+  if r < 5 then line(x, y, x1, y1, m, c) return end
+  if r > 62 or r1 > 62 then circle(x, y + r * .15, r, dim(c, .5)) circle(x, y - r * .04, r * .95, c) circle(x - r * .06, y - r * .3, r * .56, blend(c, WHITE, .13)) return end      -- right in front of your eyes: simple and quick
+  local mark, belly = dim(c, .42), dim(c, .5) if L.retro then mark, belly = blend(c, LCD, .3), dim(c, .7) end
+  if r < 9 then line(x, y + r * .15, x1, y1 + r1 * .15, m * .95, belly) line(x, y - r * .05, x1, y1 - r1 * .05, m * .92, c)
+  else line(x, y + r * .17, x1, y1 + r1 * .17, min(r, r1) * 1.9, belly) limb(x, y - r * .03, r * .95, x1, y1 - r1 * .03, r1 * .95, c) end
+  local a, b = o.w1, o.w2 if a then band(a) end if b then deco_(b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10]) end      -- light one piece later, pattern two pieces later: no joints
+  o.w2, o.w1 = a, { x, y, r, x1, y1, r1, m, c, mark, gy, at = layer }
+end
+band = function(w) local r, r1, c = w[3], w[6], w[8] limb(w[1] - r * .06, w[2] - r * .3, r * .56, w[4] - r1 * .06, w[5] - r1 * .3, r1 * .56, blend(c, WHITE, .13)) end
+local function rest(o) local a, b = o.w1, o.w2 if a then band(a) end for i = 1, 2 do local w = i == 1 and b or a if w then deco_(w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10]) end end o.w1, o.w2 = nil, nil end
+deco_ = function(x, y, r, x1, y1, r1, m, c, mark, gy)
+  local tx, ty = x1 - x, y1 - y
+  if r > 9 then
+    local mx, my = (x + x1) / 2, (y + y1) / 2 - r * .3 local l = (tx * tx + ty * ty) ^ .5 local ux, uy = 1, 0 if l > 2 then ux, uy = tx / l, ty / l end
+    local h, w = min(l * .5, r * .5) + r * .16, r * .62                                 -- a dark diamond on the back with a bright heart
+    local wx, wy = -uy * w, ux * w * .8
+    tri(mx - ux * h, my - uy * h, mx + wx, my + wy, mx + ux * h, my + uy * h, mark) tri(mx - ux * h, my - uy * h, mx - wx, my - wy, mx + ux * h, my + uy * h, mark)
+    if r > 15 then
+      local b = blend(c, 0xF4FF9A, .5) h, wx, wy = h * .5, wx * .5, wy * .5 tri(mx - ux * h, my - uy * h, mx + wx, my + wy, mx + ux * h, my + uy * h, b) tri(mx - ux * h, my - uy * h, mx - wx, my - wy, mx + ux * h, my + uy * h, b)
+      if eco < 2 then for v = -1, 1, 2 do for e = 0, 2 do                                  -- rows of scales down both sides
+        local t = (e + .5) / 3 local q = r * .1 local sx, sy = x + tx * t - uy * r * .74 * v, y + ty * t + ux * r * .62 * v if sy < gy then tri(sx - q, sy, sx, sy - q, sx + q, sy, mark, .75) tri(sx - q, sy, sx, sy + q, sx + q, sy, mark, .75) end end end end
+    end
+    line(x - r * .3, y - r * .5, x1 - r1 * .3, y1 - r1 * .5, r * .13, WHITE, .4)
+  end
 end
 local bins = {} for i = 0, 64 do bins[i] = {} end
-local function bin(dx, dy, t, o, i) local d = floor((dx * dx + dy * dy) ^ .5 * 4) if d > 63 then return end local b = bins[d] local n = #b b[n + 1], b[n + 2], b[n + 3], b[n + 4], b[n + 5] = t, o, i or 0, dx, dy end
+local function bin(dx, dy, t, o, i) local d = floor((dx * dx + dy * dy) ^ .5 * 3.4) if d > 63 then return end local b = bins[d] local n = #b b[n + 1], b[n + 2], b[n + 3], b[n + 4], b[n + 5] = t, o, i or 0, dx, dy end
 local function world()
   ca, sa, HOR, F, CH = cos(cam.a), sin(cam.a), floor(cam.hor + (shake > 0 and rnd(-3, 3) * shake or 0)), cam.f, cam.h
-  local cx, cy = cam.x, cam.y local FAR = FAR - eco
+  local cx, cy = cam.x, cam.y local FAR = FAR - eco * 2.5
   -- sky
   local hor = max(0, min(480, HOR))
   if hor > 0 then
@@ -255,62 +300,124 @@ local function world()
   end
   -- floor: haze to color, then the darker squares, row by row
   local top = HOR + floor(CH * F / FAR) if top > 0 and hor < top then rect(0, hor, 800, min(top, 480) - hor, L.fog) end
-  local soft = floor(CH * F / 4.5) grad(0, top, 800, HOR + soft - top + 1, L.fog, L.floor[1]) if HOR + soft < 480 then local y = max(0, HOR + soft) rect(0, y, 800, 480 - y, L.floor[1]) end
+  local soft = floor(CH * F / 6) grad(0, top, 800, HOR + soft - top + 1, L.fog, L.floor[1]) if HOR + soft < 480 then local y = max(0, HOR + soft) rect(0, y, 800, 480 - y, L.floor[1]) end
   local st, y = eco > 2 and 6 or eco > 0 and 5 or 4, max(0, HOR + floor(CH * F / (6.5 - eco * .7)))
   while y < YB do
     local z = F * CH / (y + st * .5 - HOR) local k = z / F                        -- one pixel is k squares wide here
     local wx, wy, vx, vy = cx + z * ca + 400 * k * sa, cy + z * sa - 400 * k * ca, -k * sa, k * ca
-    local ix, iy = floor(wx), floor(wy) local on = (ix + iy) % 2 == 0
+    local ix, iy = floor(wx), floor(wy) local sx, sy = vx > 0 and 1 or -1, vy > 0 and 1 or -1 local on = patch[iy % 22 * 30 + ix % 30]
     local dx, dy = vx ~= 0 and abs(1 / vx) or 1e9, vy ~= 0 and abs(1 / vy) or 1e9
     local tx, ty = vx > 0 and (ix + 1 - wx) * dx or (wx - ix) * dx, vy > 0 and (iy + 1 - wy) * dy or (wy - iy) * dy
-    local x, c = 0, shade.sq[min(39, floor(z * 3))] if z > 4 then c = blend(c, blend(L.floor[1], L.fog, min(1, (z - 4.5) / 6)), min(1, (z - 4) / 2.6)) end
+    local x, c = 0, shade.sq[min(60, floor(z * 3))] if z > 4 then c = blend(c, L.floor[1], min(1, (z - 4) / 2.6)) end
     while x < 800 do
-      local e if tx < ty then e = tx tx = tx + dx else e = ty ty = ty + dy end if e > 800 then e = 800 end
-      if on and e > x then rect(x, y, e - x, st, c) end x = e on = not on
+      local e if tx < ty then e = tx tx = tx + dx ix = ix + sx else e = ty ty = ty + dy iy = iy + sy end if e > 800 then e = 800 end
+      local nx = patch[iy % 22 * 30 + ix % 30] if nx ~= on or e == 800 then if on and e > x then rect(x, y, e - x, st, c) end x = e on = nx end
     end
     y = y + st
   end
-  -- everything that stands on it, sorted by distance
-  local lim = FAR + .5
-  for i = 1, #cells do local c = cells[i] local dx, dy = c[1] - cx, c[2] - cy if not boxed then dx = (dx + 15) % 30 - 15 dy = (dy + 11) % 22 - 11 end
-    if dx < lim and dx > -lim and dy < lim and dy > -lim then local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > -1.1 and s < d * .92 + 1.6 and -s < d * .92 + 1.6 and d * d + s * s < lim * lim then bin(dx, dy, 1, c) end end end
-  if eco < 3 then for i = 1, #deco do local c = deco[i] local dx, dy = rel(c[1] - cx, W), rel(c[2] - cy, H) local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > .5 and d < 7 and abs(s) < d then bin(dx, dy, 2, c) end end end
-  local function body(sn, from, own)
-    for k = from, floor(sn.n) do local bx, by = ball(sn, k) local dx, dy = rel(bx - cx, W), rel(by - cy, H) local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > .3 and d < FAR and abs(s) < d + .4 then bin(dx, dy, 3, sn, k) end end
+  if L.grass == 1 and cam.h < 1.3 and eco < 2 then local l = PICS.carpet[1] local o = floor(cam.a / (2 * pi) * 2800 + (cam.x * sa - cam.y * ca) * 9) local i, y = o // 50, HOR + floor(CH * F / 13) - 9 for x = -(o % 50), 799, 50 do sprite(I.carpet, 8, i % 8, x, y, -1) i = i + 1 end end
+  -- where the bodies are, and the shadows they throw. The light comes from the sun in the sky
+  local lx, ly = -.76 * .5, -.64 * .5
+  local function track(sn, from)
+    local rx, ry = sn.rx or {}, sn.ry or {} sn.rx, sn.ry, sn.from = rx, ry, from local n = floor(sn.n)
+    for k = from, n do local bx, by = ball(sn, k) rx[k], ry[k] = rel(bx - cx, W), rel(by - cy, H) end sn.last = n
+    if L.retro then return end
+    local pd, ps local m = sn == me and cam.own and 9.4 or 1                -- riding on the head you see your shadow run ahead or beside you
+    for k = from, n do
+      local w = k > n - 5 and .07 + (n - k) * .035 or .24 local dx, dy = rx[k] + lx * .55 * m, ry[k] + ly * .55 * m local d, s = dx * ca + dy * sa, dy * ca - dx * sa
+      if d > .2 and d < 9 and abs(s) < d + .6 and k > from and pd then
+        local ex, ey = d - pd, s - ps local l = (ex * ex + ey * ey) ^ .5
+        if l > .01 and l < 1 then ex, ey = ex / l * w, ey / l * w local a, b, c1, d1 = pd - ey - ex * .3, d - ey + ex * .3, d + ey + ex * .3, pd + ey - ex * .3
+          if a > .15 and b > .15 and c1 > .15 and d1 > .15 then px[1], py[1], px[2], py[2], px[3], py[3], px[4], py[4] = 400 + (ps + ex - ey * .3) * F / a, HOR + CH * F / a, 400 + (s + ex + ey * .3) * F / b, HOR + CH * F / b, 400 + (s - ex + ey * .3) * F / c1, HOR + CH * F / c1, 400 + (ps - ex - ey * .3) * F / d1, HOR + CH * F / d1 poly(4, shade.shadow[floor(d * 3)]) end end
+      end
+      pd, ps = d > .15 and d or nil, s
+    end
   end
-  if me then body(me, view == 1 and cam.own and 2 or 1) if not cam.own then bin(rel(me.x - cx, W), rel(me.y - cy, H), 4, me) end end
+  if me then track(me, cam.own and 0 or 1) end for _, f in ipairs(foes) do if not f.dead then track(f, 1) end end
+  local function flat(dx, dy, w, h)                              -- a round shadow on the floor
+    local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > .25 and d < 9 then local k = F / d local y0, y1 = HOR + CH * F / (d + h), HOR + CH * F / max(.2, d - h) rrect(400 + (s - w) * k, y0, 2 * w * k, y1 - y0, (y1 - y0) / 2, shade.shadow[floor(d * 3)]) end
+  end
+  if not L.retro then
+    if me then local m = cam.own and 5.2 or .7 local hx, hy = rel(me.x - cx, W) + lx * m, rel(me.y - cy, H) + ly * m flat(hx, hy, .36, .3) if cam.own then local ux, uy = -sin(me.a) * .27, cos(me.a) * .27 flat(hx + ux, hy + uy, .13, .14) flat(hx - ux, hy - uy, .13, .14) end end for _, f in ipairs(foes) do if not f.dead then flat(rel(f.x - cx, W) + lx * .6, rel(f.y - cy, H) + ly * .6, .36, .28) end end
+    for _, a in ipairs(apples) do flat(rel(a[1] - cx, W) + lx * .6, rel(a[2] - cy, H) + ly * .6, .27, .2) end
+  end
+  -- everything that stands on it, sorted by distance
+  local lim = FAR
+  for i = 1, #long do
+    local g_ = long[i] local x0, y0 = g_[1] - cx, g_[2] - cy if not boxed then x0 = (x0 + 15) % 30 - 15 y0 = (y0 + 11) % 22 - 11 end
+    for v = 1, boxed and 1 or 4 do                               -- an open field repeats, so a wall can be seen on both sides
+      local dx, dy = x0, y0 if v == 2 or v == 4 then dx = dx > 0 and dx - 30 or dx + 30 end if v > 2 then dy = dy > 0 and dy - 22 or dy + 22 end
+      if dx < lim and dx > -lim and dy < lim and dy > -lim then
+        local d, s = dx * ca + dy * sa, dy * ca - dx * sa
+        if d > -3.2 and s < d * .92 + 4 and -s < d * .92 + 4 and d * d + s * s < lim * lim then
+          if d * d + s * s > 42 then bin(dx, dy, 1, g_)
+          else
+              if eco < 3 and d < 8 and not L.retro and not L.night then                       -- the shadow of a wall is its floor plan, moved away from the sun
+                local sx, sy, hx, hy = dx + lx * .9, dy + ly * .9, g_[7], g_[8] local n = 0 local d0, s0 = sx * ca + sy * sa, sy * ca - sx * sa
+                for q = 1, 4 do local ux, uy = (q == 1 or q == 4) and -hx or hx, q < 3 and -hy or hy cd[q], cs[q] = d0 + ux * ca + uy * sa, s0 + uy * ca - ux * sa end
+                local j_ = 4 for q = 1, 4 do local di, dj = cd[q], cd[j_] if (di < .16) ~= (dj < .16) then local t = (.16 - dj) / (di - dj) n = n + 1 px[n], py[n] = 400 + (cs[j_] + (cs[q] - cs[j_]) * t) * F / .16, HOR + CH * F / .16 end if di >= .16 then n = n + 1 px[n], py[n] = 400 + cs[q] * F / di, HOR + CH * F / di end j_ = q end
+                if n > 2 then poly(n, shade.shadow[max(0, floor(d * 3))]) end
+              end
+            local ox, oy = dx - g_[1], dy - g_[2] for j = 1, #g_.parts do local c = g_.parts[j] local dx, dy = c[1] + ox, c[2] + oy local d, s = dx * ca + dy * sa, dy * ca - dx * sa
+            if d > -1.1 and s < d * .92 + 1.6 and -s < d * .92 + 1.6 then bin(dx, dy, 1, c)
+            end end end
+        end
+      end
+    end
+  end
+  -- grass: only the squares in front of you
+  if L.grass then
+    local far, bx, by = 6 - min(2, eco), floor(cx), floor(cy)
+    for y = by - far, by + far do for x = bx - far, bx + far do
+      local mx, my = x + .5 - cx, y + .5 - cy local d, s = mx * ca + my * sa, my * ca - mx * sa
+      if d > .1 and d < far and s < d * .92 + .7 and -s < d * .92 + .7 and not (boxed and (x < 0 or y < 0 or x >= 30 or y >= 22)) then
+        local t = tufts[y % 22 * 30 + x % 30]
+        if t then local ox, oy = x - x % 30 - cx, y - y % 22 - cy for q = 1, d < 3.2 and #t or min(#t, 2), 2 do bin(t[q] + ox, t[q + 1] + oy, 8, t, q) end end
+      end
+    end end
+  end
+  if eco < 3 then for i = 1, #deco do local c = deco[i] local dx, dy = rel(c[1] - cx, W), rel(c[2] - cy, H) local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > .5 and d < 7 and abs(s) < d then bin(dx, dy, 2, c) end end end
+  local function body(sn, from) local rx, ry = sn.rx, sn.ry for k = max(from, sn.from), sn.last do local dx, dy = rx[k], ry[k] local d, s = dx * ca + dy * sa, dy * ca - dx * sa if d > .5 and d < FAR and abs(s) < d + .4 then bin(dx, dy, 3, sn, k) end end end
+  if me then body(me, cam.own and 2 or 1) if not cam.own then bin(rel(me.x - cx, W), rel(me.y - cy, H), 4, me) end end
   for _, f in ipairs(foes) do if not f.dead then body(f, 1) bin(rel(f.x - cx, W), rel(f.y - cy, H), 4, f) end end
   for _, a in ipairs(apples) do bin(rel(a[1] - cx, W), rel(a[2] - cy, H), 5, a) end
   if bug then bin(rel(bug.x - cx, W), rel(bug.y - cy, H), 6, bug) end
   if gem then bin(rel(gem[1] - cx, W), rel(gem[2] - cy, H), 7, gem) end
   local ghost = fx[3] and me
-  for q = 63, 0, -1 do local b = bins[q] if b[1] then
+  for q = 63, 0, -1 do local b = bins[q] layer = q
+    for v = 0, #foes do local o = v == 0 and me or foes[v] if o and o.w1 and (o.w1.at > q + 2 or q == 0) then rest(o) end end
+    if b[1] then
     for j = 1, #b, 5 do
       local t, o, i, dx, dy = b[j], b[j + 1], b[j + 2], b[j + 3], b[j + 4]
-      if t == 1 then block(o, dx, dy, q / 4)
+      if t == 1 then block(o, dx, dy, q / 3.4)
       else
         local d, s = dx * ca + dy * sa, dy * ca - dx * sa
         if d > .25 then
           local k = F / d local x, gy = 400 + s * k, HOR + CH * k local haze = d > 6 and 1 - (d - 6) / 5.5 or 1
           if t == 2 then
-            if L.deco == "flower" then if o[3] < 3 then for v = -1, 1 do line(x + v * .05 * k, gy, x + v * .11 * k, gy - .16 * k, max(1, .025 * k), 0x4E9A38) end else line(x, gy, x, gy - .2 * k, max(1, .025 * k), 0x4E9A38) circle(x, gy - .22 * k, .075 * k, o[1] % 1 < .5 and 0xFFF2F6 or 0xFF9AC0) circle(x, gy - .22 * k, .03 * k, GOLD) end
+            if L.deco == "flower" then if o[3] == 1 then line(x, gy, x, gy - .2 * k, max(1, .025 * k), 0x4E9A38) circle(x, gy - .22 * k, .075 * k, o[1] % 1 < .5 and 0xFFF2F6 or 0xFF9AC0) circle(x, gy - .22 * k, .03 * k, GOLD) end
             elseif L.deco == "rock" then local r = .07 * k * o[3] circle(x, gy - r * .3, r, blend(L.floor[2], BLACK, .22)) circle(x - r * .2, gy - r * .5, r * .7, blend(L.floor[1], WHITE, .25))
             else rect(x - .03 * k, gy - .02 * k, .06 * k, max(1, .03 * k), L.edge) end
           elseif t == 3 then
-            local r = i > o.n - 5 and .27 * (.35 + (o.n - i) * .13) or .27 for z = 1, #o.bulge do local g = o.bulge[z] - i if g > -2.5 and g < 2.5 then r = r + .13 * (1 - abs(g) / 2.5) end end
-            local c = L.retro and INKY or o == me and (i % 2 == 0 and 0x62D83A or 0x4FC52E) or o.c if o == me and ghost and i % 2 == 0 then c = 0xEAF4FF end if haze < 1 then c = blend(c, L.fog, 1 - haze) end
-            drawball(x, gy, k, r, c, i)
+            local n = o.n local r = i > n - 6 and .27 * (.14 + max(0, n - i) * .145) or .27 for z = 1, #o.bulge do local g = o.bulge[z] - i if g > -2.5 and g < 2.5 then r = r + .11 * (1 - abs(g) / 2.5) end end
+            local c = L.retro and INKY or o.c if o == me and ghost and floor(real * 6) % 2 == 0 then c = 0xEAF4FF end if haze < 1 then c = blend(c, L.fog, 1 - haze) end
+            local x1, g1, k1, u = x, gy, k, o.rx[i + 1] if i < o.last then local v = o.ry[i + 1] local e = u * ca + v * sa if e > .5 and abs(u - dx) < 2 and abs(v - dy) < 2 then k1 = F / e x1, g1 = 400 + (v * ca - u * sa) * k1, HOR + CH * k1 end end
+            skin(x, gy, r * k, x1, g1, r * k1, c, i, o)
           elseif t == 4 then
-            local a = near_angle(o.a - cam.a - s / d * .8) local f = floor(a / (pi / 4) + .5) % 8 if not L.retro then rrect(x - .4 * k, gy - .06 * k, .8 * k, .12 * k, .06 * k, BLACK, .2) end
+            local a = near_angle(o.a - cam.a - s / d * .8) local f = floor(a / (pi / 4) + .5) % 8 
             local hn = o == me and "head" or o.id == 1 and "redh" or "bluh" pic(hn, 1.02 * k, f, x, gy + .02 * k) if L.retro then pic(hn, 1.02 * k, f, x, gy + .02 * k, INKY, .8) end
             if (real * 1.7 + (o.id or 0)) % 1 < .3 and abs(a) > 1.2 then local tx = x + sin(a) * .62 * k line(x + sin(a) * .42 * k, gy - .12 * k, tx, gy - .1 * k, max(1, .03 * k), 0xE02050) end
           elseif t == 5 then
             local z = .08 + abs(sin(real * 2.6 + o[1])) * .12 local age = min(1, (real - o[3]) * 2.5) local w = .62 * k * pop(age)
-            if not L.retro then rect(x - .05 * k, gy - 1.7 * k, .1 * k, 1.6 * k, 0xFFF0B0, .22 * haze) rrect(x - .28 * k, gy - .05 * k, .56 * k, .1 * k, .05 * k, BLACK, .25) end
+            if not L.retro then rect(x - .05 * k, gy - 1.7 * k, .1 * k, 1.6 * k, 0xFFF0B0, .22 * haze) end
             if w > 5 then pic("apple", w, 0, x, gy - z * k, L.retro and INKY, L.retro and .92) else circle(x, gy - .3 * k, max(2, w / 2), 0xE8241C) end
           elseif t == 6 then
             local a = near_angle(o.a - cam.a - s / d * .8) local z = abs(sin(real * 16)) * .03 if not L.retro then rrect(x - .42 * k, gy - .06 * k, .84 * k, .12 * k, .06 * k, BLACK, .25) end pic("bug", .95 * k, floor(a / (pi / 4) + .5) % 8, x, gy - z * k + .02 * k, L.retro and INKY, L.retro and .85)
             ring(x, gy - .85 * k, max(3, .12 * k), max(1, .04 * k), 0xFFB43A)
+          elseif t == 8 then
+            local w = .46 * k if gy < 530 and not (cam.own and gy > 425 and x > 300 and x < 500) then local wx, wy = o[i], o[i + 1] local l = PICS.grass local n = w > 118 and 1 or w > 72 and 2 or w > 42 and 3 or w > 25 and 4 or 5 local v = l[n] local h = v[3]
+            local f = floor((sin(real * 1.9 + wx * .8 + wy * .5) + sin(real * 3.1 + wy) * .35) * 1.5 + 2) if f < 0 then f = 0 elseif f > 3 then f = 3 end      -- wind runs over the field in waves
+            sprite(I[v[1]], 4, f, x - v[2] / 2, gy - h + .03 * k) if L.dry then sprite(I[v[1]], 4, f, x - v[2] / 2, gy - h + .03 * k, L.dry, .72) end end
           elseif t == 7 then
             local z = .2 + sin(real * 3) * .07 local c = KINDS[o[3]][2] ring(x, gy - .02 * k, (.3 + (real % 1) * .25) * k * .7, max(1, .03 * k), c, 1 - real % 1) if not L.retro then rect(x - .3 * k, gy - 1.9 * k, .6 * k, 1.85 * k, c, .16) end
             if o[4] > 3 or floor(real * 8) % 2 == 0 then pic("gem", .6 * k * (.94 + .06 * sin(real * 5)), o[3] - 1, x, gy - z * k, L.retro and INKY, L.retro and .85) end
@@ -494,6 +601,12 @@ local function banners(dt)                                       -- words that j
     if q[4] then local w = textw(q[1], 28) + 56 w = w * min(1, .3 + t * 6) rrect(400 - w / 2, y - 23, w, 46, 23, GLASS, .82 * a) rect(400 - w / 2 + 22, y + 18, w - 44, 3, q[2], a) if t > .1 then mid(q[1], 400, y - 1, 28, q[2], a) end
     else mid(q[1], 402, y + 2, 28, BLACK, .5 * a) mid(q[1], 400, y, 28, q[2], a) end end end
 end
+local bits = {}
+local function blades(dt)                                        -- cut grass, dust or snow beside the head
+  local c = L.grass == 1 and { 0x8FD455, 0x5FA83C, 0xC4E070 } or L.retro and { INKY } or { blend(L.floor[1], WHITE, .4), L.floor[2] }
+  if mode == "play" and not L.night and #bits < 16 and rnd() < dt * (sprint and 34 or 13) then local s = rnd() < .5 and -1 or 1 bits[#bits + 1] = { 400 + s * rnd(70, 125), 452 - rnd(40), s * rnd(60, 210), -rnd(90, 260), 1, rnd() * 6, c[rnd(#c)], rnd(5, 11) } end
+  for i = #bits, 1, -1 do local b = bits[i] b[1], b[2], b[4], b[5], b[6] = b[1] + b[3] * dt, b[2] + b[4] * dt, b[4] + 420 * dt, b[5] - dt * 1.25, b[6] + dt * 9 if b[5] <= 0 then table.remove(bits, i) else local x, y = cos(b[6]) * b[8], sin(b[6]) * b[8] line(b[1] - x, b[2] - y, b[1] + x, b[2] + y, L.grass == 1 and 3 or 5, b[7], min(1, b[5] * 2)) end end
+end
 local function myhead()                                          -- your own head, right under the camera
   local k = me.v and max(-1, min(1, me.v)) or 0 if S.steer == 1 then k = max(-1, min(1, near_angle(me.a - cam.a) * 2)) end
   local f = k < -.35 and 0 or k > .35 and 2 or 1 local x, y = 400 + k * 16 + sin(real * 7) * 3, 480 - 122 + abs(sin(real * 7)) * 3 + gulp * 14 - (sprint and 8 or 0)
@@ -578,7 +691,7 @@ end
 function Frame(dt)
   dt = min(dt, .1) real = real + dt since = since + dt tick = tick + 1
   for i = #later, 1, -1 do local q = later[i] q[1] = q[1] - dt if q[1] <= 0 then snd(q[2], q[3], q[4], q[5], q[6]) table.remove(later, i) end end
-  if dt > .038 then if calm > .4 and eco < 3 then eco = eco + 1 calm = 0 end else calm = calm + dt if calm > 9 and eco > 0 then eco = eco - 1 calm = 1 end end
+  if dt > .038 then if calm > .4 and eco < 3 then eco = eco + 1 calm = 0 end else calm = calm + dt if calm > 18 and eco > 0 then eco = eco - 1 calm = 1 end end
   if mode == "load" then
     for i = 1, 2 do local n = FILES[loaded + 1] if n then I[n] = image(n .. ".png") loaded = loaded + 1 end end
     cls(0x0E1C2C) for i = 0, 11 do circle(290 + i * 20, 240 + sin(real * 6 - i * .5) * 14, 11 - i * .4, i / 12 <= loaded / #FILES and LIME or 0x24405A) end
@@ -598,7 +711,7 @@ function Frame(dt)
       tally = { stars = s, len = floor(me.n) * 5, life = lives * 50, time = max(0, floor(lv.goal * 9 - clock)) * 4 } score = score + tally.len + tally.life + tally.time clock = 0 store() mode, since = "won", 0 end
   end
   if mode ~= "over" and mode ~= "won" and mode ~= "pause" then
-    if view == 3 and mode == "play" then oldphone() else camera(dt) world() if cam.own then myhead() end end
+    if view == 3 and mode == "play" then oldphone() else camera(dt) world() if cam.own then blades(dt) myhead() end end
     if mode == "play" or mode == "ready" then hud(dt) end banners(dt) still = nil
   else
     if still ~= mode then if mode == "pause" or mode == "over" or mode == "won" then if view == 3 and mode == "pause" then oldphone() else world() end end rect(0, 0, 800, 480, 0x07101A, .62) grab() still = mode else paste() end

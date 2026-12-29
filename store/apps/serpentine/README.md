@@ -16,5 +16,5 @@ You are the snake. Ride on its head through 12 mazes, eat apples, chase the bonu
 - Options has classic steering: one tap is a quarter turn.
 - Trap another snake for 100 points.
 
-**Version:** 1.0
+**Version:** 1.1
 **Kind:** game
