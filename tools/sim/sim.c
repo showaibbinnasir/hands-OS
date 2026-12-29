@@ -14,7 +14,7 @@ static void aps(void){const char*n[]={"Home 2.4","Showaib Studio","BT-FQ7C9N","V
 void plat_cfg_save(void){} void plat_brightness(int p){bl=p;} void plat_restart(void){puts("RESTART");}
 static int have_time=1; static struct tm TT={.tm_hour=22,.tm_min=41,.tm_wday=3,.tm_mday=23,.tm_mon=11};
 bool plat_time(struct tm*o){*o=TT;return have_time;}
-void plat_wifi_get(wifi_info_t*o){*o=W;} void plat_wifi_enable(bool on){W.state=on?NET_ON:NET_OFF;W.rev++;if(!on)W.n=0;else plat_wifi_scan();cfg.wifi_on=on;}
+void plat_wifi_get(wifi_info_t*o){if(getenv("WIFI")&&!W.ip[0]){W.state=NET_CONNECTED;strcpy(W.ssid,"Home");strcpy(W.ip,"192.168.1.23");W.rssi=-52;W.rev++;}*o=W;} void plat_wifi_enable(bool on){W.state=on?NET_ON:NET_OFF;W.rev++;if(!on)W.n=0;else plat_wifi_scan();cfg.wifi_on=on;}
 void plat_wifi_scan(void){W.scanning=1;W.rev++;scan_at=now+1200;}
 void plat_wifi_connect(const char*s,const char*p){strcpy(W.ssid,s);strcpy(pass,p?p:"password1");W.state=NET_CONNECTING;W.rev++;conn_at=now+1500;}
 void plat_wifi_disconnect(void){W.state=NET_ON;W.rev++;conn_at=0;} void plat_wifi_forget(const char*s){savedn[0]=0;aps();W.rev++;}

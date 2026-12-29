@@ -227,6 +227,7 @@ static void tick(lv_timer_t *t)
     files_tick();
     agents_tick();
     store_ui_tick();
+    share_tick();
     pages_tick();
     panel_tick();
     if (!s_sleep) upd_tick();

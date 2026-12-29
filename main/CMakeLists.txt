@@ -1,7 +1,7 @@
-file(GLOB UI_SRCS "${CMAKE_CURRENT_LIST_DIR}/ui/*.c" "${CMAKE_CURRENT_LIST_DIR}/fonts/*.c" "${CMAKE_CURRENT_LIST_DIR}/media/*.c" "${CMAKE_CURRENT_LIST_DIR}/weather/*.c" "${CMAKE_CURRENT_LIST_DIR}/games/*.c" "${CMAKE_CURRENT_LIST_DIR}/files/*.c" "${CMAKE_CURRENT_LIST_DIR}/robo/*.c" "${CMAKE_CURRENT_LIST_DIR}/agents/*.c" "${CMAKE_CURRENT_LIST_DIR}/remote/*.c" "${CMAKE_CURRENT_LIST_DIR}/apps/*.c" "${CMAKE_CURRENT_LIST_DIR}/lua/*.c")
+file(GLOB UI_SRCS "${CMAKE_CURRENT_LIST_DIR}/ui/*.c" "${CMAKE_CURRENT_LIST_DIR}/fonts/*.c" "${CMAKE_CURRENT_LIST_DIR}/media/*.c" "${CMAKE_CURRENT_LIST_DIR}/weather/*.c" "${CMAKE_CURRENT_LIST_DIR}/games/*.c" "${CMAKE_CURRENT_LIST_DIR}/files/*.c" "${CMAKE_CURRENT_LIST_DIR}/robo/*.c" "${CMAKE_CURRENT_LIST_DIR}/agents/*.c" "${CMAKE_CURRENT_LIST_DIR}/remote/*.c" "${CMAKE_CURRENT_LIST_DIR}/apps/*.c" "${CMAKE_CURRENT_LIST_DIR}/share/*.c" "${CMAKE_CURRENT_LIST_DIR}/lua/*.c")
 file(GLOB ART "${CMAKE_CURRENT_LIST_DIR}/art/*.jpg" "${CMAKE_CURRENT_LIST_DIR}/art/*.png" "${CMAKE_CURRENT_LIST_DIR}/art/*.bin")
 idf_component_register(
-    SRCS main.c plat_sys.c net_wifi.c net_bt.c plat_music.c plat_weather.c plat_games.c plat_robo.c plat_agents.c plat_remote.c plat_store.c ${UI_SRCS}
+    SRCS main.c plat_sys.c net_wifi.c net_bt.c plat_music.c plat_weather.c plat_games.c plat_robo.c plat_agents.c plat_remote.c plat_store.c plat_share.c ${UI_SRCS}
     INCLUDE_DIRS "." "ui"
     LDFRAGMENTS games/games.lf
     EMBED_FILES ${ART})

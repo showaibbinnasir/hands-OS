@@ -25,6 +25,7 @@ static const struct { const char *name, *line; uint32_t a, b; } APP[NAPP] = {
     { "Agents", "Answer your AI agents from the desk", 0x8BD450, 0x2B8A50 },
     { "Remote", "Design your own controller. Drag, teach, play.", 0xF2604D, 0xC93E2C },
     { "App Store", "Get more games and tools", 0x1C9AD6, 0x1577A8 },
+    { "Share", "Files from your PC, without a cable", 0xF4EFE6, 0xCFC3B2 },
 };
 #define GMAX (NGAME + INST_MAX)
 /* the games in the row: the built-in ones, then the installed ones */
@@ -33,7 +34,7 @@ static const inst_t *g_inst(int i) { return i < NGAME ? NULL : st_inst + gi[i - 
 static const char *g_name(int i) { return i < NGAME ? GAME[i].name : g_inst(i)->i.name; }
 static const char *g_line(int i) { return i < NGAME ? GAME[i].line : g_inst(i)->i.line; }
 static const char *g_count(void) { static char b[24]; snprintf(b, sizeof b, "%d games", ng); return b; }
-static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4, &app_icon_5, &app_icon_6, &app_icon_7, &app_icon_8, &app_icon_9 };
+static const lv_image_dsc_t *ICON[NAPP] = { &app_icon_0, &app_icon_1, &app_icon_2, &app_icon_3, &app_icon_4, &app_icon_5, &app_icon_6, &app_icon_7, &app_icon_8, &app_icon_9, &app_icon_10 };
 static lv_obj_t *art_a, *art_b, *tile[NAPP], *icon[NAPP], *ring, *name_, *title, *line_, *open_, *cards, *card[3], *val[3];
 static int pos, focus, shown = -1;       // pos: scroll position, 1000 per app
 static lv_timer_t *art_t;
@@ -248,6 +249,7 @@ static void launch(void)
     else if (focus == 7) page_open(&PG_AGENTS);
     else if (focus == 8) page_open(&PG_REMOTE);
     else if (focus == 9) page_open(&PG_STORE);
+    else if (focus == 10) page_open(&PG_SHARE);
     else { char b[64]; snprintf(b, sizeof b, "%s is coming in a later version", APP[focus].name); toast(IC_INFO, T.accent, b); }
 }
 /* ---- one finger drives the whole screen: drag anywhere to move along the row ---- */
@@ -329,7 +331,7 @@ void home_create(void)
         lv_obj_set_style_bg_grad_dir(tile[i], LV_GRAD_DIR_VER, 0);
         icon[i] = lv_image_create(tile[i]);
         lv_image_set_src(icon[i], ICON[i]);
-        lv_obj_set_style_image_recolor(icon[i], i == 6 || i == 9 ? COL(0x17130B) : lv_color_white(), 0); lv_obj_set_style_image_recolor_opa(icon[i], 255, 0);
+        lv_obj_set_style_image_recolor(icon[i], i == 6 || i >= 9 ? COL(0x17130B) : lv_color_white(), 0); lv_obj_set_style_image_recolor_opa(icon[i], 255, 0);
     }
     ring = box(h, 0, 0, 10, 10);
     lv_obj_set_style_radius(ring, 28, 0); lv_obj_set_style_border_width(ring, 3, 0);

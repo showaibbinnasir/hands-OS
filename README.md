@@ -32,6 +32,7 @@ A small operating system with a touch interface for the **Waveshare ESP32-P4-WIF
 | **Weather** | A living scene that follows the forecast, with sounds made on the board. Hourly and daily, up to six places, °C or °F |
 | **Agents** | Shows what an AI agent on your PC wants to do, and lets you answer from the board. Needs [hands Agents](#pc-apps) on a Windows PC |
 | **Files** | Looks through the board and a memory card. Opens pictures, text and songs, renames and deletes, several at once if you like |
+| **Share** | Receives songs, pictures and other files from [handsDeveloper](#pc-apps) over Wi-Fi. The board asks where to save them: memory card or board |
 | **Settings** | Wi-Fi, Bluetooth Low Energy, day and night, accent colour, version and updates |
 
 Photos is a placeholder for now.
@@ -135,11 +136,19 @@ function Move(px, py) x, y = px, py end
 
 Apps from other people arrive here as a pull request and appear in the store when it is accepted. All functions are in the [guide](developer/templates/GUIDE.md).
 
+### Share
+
+Open Share on the board, open **Share** in handsDeveloper on a PC in the same Wi-Fi, drop the files. The board can only be found while the app is open, and nothing is saved before someone says yes on its screen. Everything goes into the folder `Received`. Files travel without encryption, so use a Wi-Fi that you trust. [How the two talk to each other](developer/SHARE.md)
+
+| Ready | Where to? | On the way |
+| --- | --- | --- |
+| ![Ready](docs/share.png) | ![Question](docs/share_ask.png) | ![Progress](docs/share_get.png) |
+
 ## PC apps
 
 | | |
 | --- | --- |
-| **[handsDeveloper](developer/README.md)** | For Windows. Plays apps exactly as the board does, checks them and publishes them. Updates itself. [Download](https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper) |
+| **[handsDeveloper](developer/README.md)** | For Windows. Plays apps exactly as the board does, checks them and publishes them. Sends files to the board with Share. Updates itself. [Download](https://github.com/showaibbinnasir/hands-OS/releases?q=handsDeveloper) |
 | **hands Agents** | For Windows, needs Python 3. Lets the board answer Claude Code and GitHub Copilot over the USB cable. No answer on the board never means yes. [Download](https://showaibbinnasir.github.io/hands-OS/files/hands-Agents.zip), source in [`tools/agents`](tools/agents) |
 
 ## The board
@@ -246,6 +255,7 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `site` | The [website](https://showaibbinnasir.github.io/hands-OS/): installer, guide and downloads |
 | `main/apps`, `main/lua` | The engine for downloaded apps, and the store on the board |
 | `main/remote`, `plat_remote.c` | The Remote app |
+| `main/share`, `plat_share.c` | Share: receives files from a PC |
 | `main/agents`, `plat_agents.c` | The Agents app |
 | `store` | The [App Store](store/README.md): its apps, and the packages boards download |
 | `tools/games` | Brings in newer versions of the games, and plays them on a Linux PC |

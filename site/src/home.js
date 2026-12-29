@@ -11,10 +11,11 @@ const APPS = [
   { name: 'Music', line: 'Plays MP3 files', icon: 'music-notes', c: ['#F0508E', '#7A2BC4'], bg: 'music', to: '#app-music', pics: [pic('player', 'The player with cover and controls'), pic('music_home', 'Music on the home screen')] },
   { name: 'Weather', line: 'Forecast for anywhere', icon: 'cloud-sun', c: ['#FFA85C', '#C4553F'], bg: 'weather', to: '#app-weather', pics: [pic('weather_sun', 'A sunny day'), pic('weather_rain', 'Rain running down the glass')] },
   { name: 'Agents', line: 'Answer your AI agents from the desk', icon: 'terminal-window', c: ['#8BD450', '#2B8A50'], bg: 'agents', to: '#app-agents', pics: [pic('agents', 'The board asks whether a command may run')] },
-  { name: 'Files', line: 'Board storage and memory card', icon: 'folder', c: ['#FFC247', '#B5651D'], bg: 'files', to: '#app-files', pics: [pic('files', 'Free space on the board and the card'), pic('files_select', 'Choosing several files')] }
+  { name: 'Files', line: 'Board storage and memory card', icon: 'folder', c: ['#FFC247', '#B5651D'], bg: 'files', to: '#app-files', pics: [pic('files', 'Free space on the board and the card'), pic('files_select', 'Choosing several files')] },
+  { name: 'Share', line: 'Files from your PC, without a cable', icon: 'share-network', c: ['#EDE6DB', '#C4BAB3'], ink: 1, bg: 'share', to: '#app-share', art: 1 }
 ], GAMES = [['tower', 'Iron Bastion'], ['cricket', 'Touch Cricket'], ['brawlers', "Brawlers '87"], ['starfall', 'Starfall'], ['hollowroot', 'Hollowroot']]
 const home = $('#home'), track = $('#track'), stage = $('#stage'), name = $('#appname'), bgs = [...home.querySelectorAll('.wall')]; let at = -1, top = 0, moved = false
-const tiles = APPS.map((a, i) => h('button.app-tile', { type: 'button', ariaLabel: a.name, style: `--a:${a.c[0]};--b:${a.c[1]}`, onclick: () => { if (moved) return; if (i === at) location.href = a.to; else focus(i) } }, ic(a.icon))); track.replaceChildren(...tiles)
+const tiles = APPS.map((a, i) => h(a.ink ? 'button.app-tile.dk' : 'button.app-tile', { type: 'button', ariaLabel: a.name, style: `--a:${a.c[0]};--b:${a.c[1]}`, onclick: () => { if (moved) return; if (i === at) location.href = a.to; else focus(i) } }, ic(a.icon))); track.replaceChildren(...tiles)
 function focus(i, quiet) {
   i = Math.max(0, Math.min(APPS.length - 1, i)); track.style.setProperty('--i', i); if (i === at) return; const a = APPS[at = i]
   tiles.forEach((t, k) => { t.classList.toggle('on', k === i); t.tabIndex = k === i ? 0 : -1 }); name.textContent = a.name; if (!quiet) tiles[i].focus({ preventScroll: true })

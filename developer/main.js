@@ -1,6 +1,6 @@
 // handsDeveloper: the window, the files on this computer, GitHub, and updating itself.
-const { app, BrowserWindow, dialog, ipcMain, protocol, net, safeStorage, shell } = require('electron')
-const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), { spawn } = require('child_process'), gh = require('./github.js')
+const { app, BrowserWindow, dialog, ipcMain, protocol, net, powerSaveBlocker, safeStorage, shell } = require('electron')
+const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), { spawn } = require('child_process'), gh = require('./github.js'), sh = require('./share.js')
 const { unzipSync } = require('fflate'); let win, state, watcher
 const TEST = process.env.HANDS_TEST, HOME = () => TEST ? path.join(TEST, 'projects') : path.join(app.getPath('documents'), 'handsDeveloper'), STATE = () => path.join(app.getPath('userData'), 'state.json')
 if (TEST) app.setPath('userData', path.join(TEST, 'data'))
@@ -49,6 +49,15 @@ async function checkUpdate(by) {
   } catch (e) { setUp({ state: by === 'user' ? 'error' : 'idle', error: String(e.message || e).slice(0, 160) }) } return up
 }
 
+/* ---- Share: files to a board on the same Wi-Fi ---- */
+let toSend = [], job = null; const boards = sh.finder(l => send('boards', l)), shown = () => toSend.map(f => ({ name: f.name, size: f.size, big: f.big }))
+function shareAdd(paths) { const g = sh.gather([...toSend.map(f => f.path), ...paths]); toSend = g.files; return { files: shown(), more: g.more } }
+async function shareSend(address) {
+  if (job) throw Error('Something is being sent already.'); if (!toSend.length) throw Error('Choose files first.'); if (toSend.some(f => f.big)) throw Error('One of the files is too big. Up to 4 GB work.')
+  let now = {}, told = 0, late; const tell = o => { const calm = 'got' in o && !('state' in o); Object.assign(now, o); clearTimeout(late); if (calm && Date.now() - told < 100) { late = setTimeout(() => { told = Date.now(); send('sharing', now) }, 100); return } told = Date.now(); send('sharing', now) }, awake = powerSaveBlocker.start('prevent-app-suspension')
+  try { job = sh.sender(address, toSend, tell); const r = await job.run; toSend = []; return r } catch (e) { return { error: e.message, saved: e.saved || 0 } } finally { clearTimeout(late); job = null; powerSaveBlocker.stop(awake) }
+}
+
 /* ---- what the window may ask for ---- */
 const DO = {
   boot: () => ({ version: app.getVersion(), signedIn: !!token(), user: state.user || null, maker: state.maker || '', home: HOME(), update: up }),
@@ -63,12 +72,15 @@ const DO = {
   forget: p => { state.projects = state.projects.filter(x => x.path !== p); save() },
   folder: p => shell.openPath(known(p)), code: p => { known(p); const c = spawn('code', ['.'], { cwd: p, shell: true, detached: true, stdio: 'ignore', windowsHide: true }); return new Promise(r => { c.on('error', () => r(false)); c.on('exit', x => { if (x) shell.openPath(path.join(p, 'main.lua')); r(!x) }); setTimeout(() => r(true), 4000) }) },
   guide: () => fs.readFileSync(path.join(__dirname, 'templates/GUIDE.md'), 'utf8'), maker: m => { state.maker = String(m).slice(0, 40); save() },
-  link: u => { if (/^https:\/\/(github\.com|phosphoricons\.com)\//.test(u)) shell.openExternal(u) },
+  link: u => { if (/^https:\/\/(github\.com|phosphoricons\.com|showaibbinnasir\.github\.io)\//.test(u)) shell.openExternal(u) },
   signin: async t => { t = String(t).trim(); if (!/^(gh[pousr]_|github_pat_)\w{20,}$/.test(t)) throw Error('That doesn\'t look like a GitHub key. It starts with ghp_'); const u = await gh.me(t); if (!safeStorage.isEncryptionAvailable()) throw Error('Windows can\'t keep the key safe on this account.'); state.token = safeStorage.encryptString(t).toString('base64'); state.user = u; save(); return u },
   signout: () => { delete state.token; delete state.user; save() },
   catalog: async () => { try { const c = await gh.catalog(token()); state.catalog = { index: c.index, icons: c.icons.toString('base64') }; save(); return { index: c.index, icons: new Uint8Array(c.icons) } } catch (e) { if (state.catalog) return { index: state.catalog.index, icons: new Uint8Array(Buffer.from(state.catalog.icons, 'base64')), old: e.message }; throw e } },
   shot: async f => { if (!/^[a-z0-9]+-\d\.jpg$/.test(f)) return null; const r = await fetch(gh.RAW + 'shots/' + f, { signal: AbortSignal.timeout(20000) }); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null },
   publish: async (p, id, files, message) => { const t = token(); if (!t) throw Error('Sign in with GitHub first.'); const r = await gh.publish(t, id, files, message, (s, k) => send('publishing', s, k)); state.projects.find(x => x.path === known(p)).published = { ...r, at: Date.now(), message }; save(); return r },
+  shareLook: on => on ? boards.start() : boards.stop(), shareAt: a => boards.at(String(a).trim()), shareAdd, shareSend, shareStop: () => job?.stop(),
+  shareDrop: i => { i < 0 ? toSend = [] : toSend.splice(i, 1); return shown() },
+  sharePick: async folder => { const r = await dialog.showOpenDialog(win, { properties: [folder ? 'openDirectory' : 'openFile', 'multiSelections'], title: folder ? 'Choose folders to send' : 'Choose files to send' }); return r.canceled ? null : shareAdd(r.filePaths) },
   status: (sha, n) => gh.status(token(), sha, n), update: () => checkUpdate('user'), restart: () => updater?.quitAndInstall(true, true)
 }
 for (const c in DO) ipcMain.handle(c, async (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://hands/')) return { __error: 'no' }; try { return await DO[c](...a) } catch (x) { return { __error: x.message || String(x) } } })

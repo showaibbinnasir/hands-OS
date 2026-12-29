@@ -11,6 +11,8 @@ Make apps for [hands OS](https://github.com/showaibbinnasir/hands-OS), play them
 3. **Checks** plays the app for two and a half minutes of board time and looks at logo, screenshots and details.
 4. **Publish** sends it to `store/apps/` here. GitHub runs the same checks, packs it, and the boards see it a few minutes later.
 
+**Share** sends songs, pictures and other files to a board on the same Wi-Fi. It needs hands OS 1.8.0 or newer, with Share open on the board.
+
 ## How it is built
 
 | | |
@@ -18,6 +20,7 @@ Make apps for [hands OS](https://github.com/showaibbinnasir/hands-OS), play them
 | `core/` | packages, README reading and the requirements. The app and GitHub use the same files |
 | `core/engine.js` | the board's app engine, compiled to WebAssembly. Source in `engine/` |
 | `tools/store.mjs` | checks and packs the store. Run by `.github/workflows/store.yml` |
+| `share.js` | finds boards and sends files, as written down in [SHARE.md](SHARE.md) |
 | `main.js`, `github.js`, `ui/` | the desktop app (Electron) |
 
 `npm install`, `npm start` to run it, `npm test` for the tests.
