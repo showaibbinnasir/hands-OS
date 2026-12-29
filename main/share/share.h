@@ -9,7 +9,7 @@
 #define SH_DIR "Received"
 enum { SH_OFF, SH_READY, SH_ASK, SH_GET, SH_DONE, SH_FAIL };
 typedef struct {
-    uint32_t rev; uint8_t state, vol; char pc[40]; int n, at, saved, songs; uint64_t total, got; uint32_t since;      // at: which file is on its way, from 0. since: ms, when this state began
+    uint32_t rev; uint8_t state, vol; char pc[40]; int n, at, saved, songs, vids; uint64_t total, got; uint32_t since;      // at: which file is on its way, from 0. since: ms, when this state began
     char name[SH_SHOW][88], now[88], msg[96];              // the first names, the one on its way, and what went wrong
 } share_t;
 void share_open(const char *name);                         // the name of this board, shown on the PC

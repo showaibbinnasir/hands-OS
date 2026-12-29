@@ -12,10 +12,11 @@
 #define TEXT_MAX 24000
 int files_kind(const char *n)
 {
-    static const struct { const char *e; uint8_t k; } X[] = { { "mp3", K_SONG }, { "jpg", K_PICTURE }, { "jpeg", K_PICTURE }, { "png", K_PICTURE }, { "bmp", K_PICTURE },
+    static const struct { const char *e; uint8_t k; } X[] = { { "mp3", K_SONG }, { "jpg", K_PICTURE }, { "jpeg", K_PICTURE }, { "jpe", K_PICTURE }, { "jfif", K_PICTURE }, { "png", K_PICTURE }, { "apng", K_PICTURE }, { "bmp", K_PICTURE }, { "dib", K_PICTURE }, { "gif", K_PICTURE }, { "webp", K_PICTURE }, { "tif", K_PICTURE }, { "tiff", K_PICTURE }, { "svg", K_PICTURE }, { "ico", K_PICTURE }, { "cur", K_PICTURE }, { "tga", K_PICTURE }, { "psd", K_PICTURE }, { "qoi", K_PICTURE }, { "hdr", K_PICTURE }, { "pic", K_PICTURE }, { "pgm", K_PICTURE }, { "ppm", K_PICTURE }, { "pnm", K_PICTURE }, { "heic", K_PICTURE }, { "heif", K_PICTURE }, { "hif", K_PICTURE }, { "avif", K_PICTURE }, { "jxl", K_PICTURE }, { "jp2", K_PICTURE }, { "j2k", K_PICTURE }, { "jpx", K_PICTURE }, { "exr", K_PICTURE }, { "dds", K_PICTURE }, { "pcx", K_PICTURE }, { "xbm", K_PICTURE }, { "xpm", K_PICTURE }, { "pbm", K_PICTURE }, { "pam", K_PICTURE }, { "dng", K_PICTURE }, { "cr2", K_PICTURE }, { "cr3", K_PICTURE }, { "nef", K_PICTURE }, { "arw", K_PICTURE }, { "orf", K_PICTURE }, { "rw2", K_PICTURE }, { "raf", K_PICTURE },
         { "txt", K_TEXT }, { "log", K_TEXT }, { "md", K_TEXT }, { "csv", K_TEXT }, { "json", K_TEXT }, { "xml", K_TEXT }, { "html", K_TEXT }, { "htm", K_TEXT }, { "ini", K_TEXT }, { "cfg", K_TEXT }, { "yml", K_TEXT }, { "yaml", K_TEXT },
         { "c", K_TEXT }, { "h", K_TEXT }, { "cpp", K_TEXT }, { "py", K_TEXT }, { "js", K_TEXT }, { "css", K_TEXT }, { "srt", K_TEXT }, { "m3u", K_TEXT },
-        { "mp4", K_VIDEO }, { "mov", K_VIDEO }, { "avi", K_VIDEO }, { "mkv", K_VIDEO }, { "webm", K_VIDEO }, { "3gp", K_VIDEO }, { "zip", K_ARCHIVE }, { "rar", K_ARCHIVE }, { "7z", K_ARCHIVE }, { "gz", K_ARCHIVE }, { "tar", K_ARCHIVE } };
+        { "avi", K_VIDEO }, { "mp4", K_VIDEO }, { "m4v", K_VIDEO }, { "mov", K_VIDEO }, { "mkv", K_VIDEO }, { "webm", K_VIDEO }, { "3gp", K_VIDEO }, { "3g2", K_VIDEO }, { "wmv", K_VIDEO }, { "flv", K_VIDEO }, { "mpg", K_VIDEO }, { "mpeg", K_VIDEO }, { "vob", K_VIDEO }, { "ogv", K_VIDEO }, { "mts", K_VIDEO }, { "m2ts", K_VIDEO }, { "asf", K_VIDEO }, { "divx", K_VIDEO },
+        { "zip", K_ARCHIVE }, { "rar", K_ARCHIVE }, { "7z", K_ARCHIVE }, { "gz", K_ARCHIVE }, { "tar", K_ARCHIVE } };
     const char *d = strrchr(n, '.');
     if (d) for (size_t i = 0; i < sizeof X / sizeof *X; i++) if (!strcasecmp(d + 1, X[i].e)) return X[i].k;
     return K_OTHER;

@@ -29,13 +29,12 @@ A small operating system with a touch interface for the **Waveshare ESP32-P4-WIF
 | **RoboStart** | First steps in robotics, without code. Pick an LED, servo, ultrasonic sensor or button, see on a 3D model of this very board where each wire goes, and try it right away |
 | **Remote** | Design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote |
 | **Music** | MP3 files from the board or a FAT32 memory card, with covers, a sound halo, seeking, shuffle and repeat |
+| **Videos** | Full-screen player with sound: skip, repeat, shuffle, drag to any place. Plays AVI files with Motion JPEG. [Share](#share) turns MP4, MOV, MKV and nearly every other video into that while sending it |
 | **Weather** | A living scene that follows the forecast, with sounds made on the board. Hourly and daily, up to six places, °C or °F |
 | **Agents** | Shows what an AI agent on your PC wants to do, and lets you answer from the board. Needs [hands Agents](#pc-apps) on a Windows PC |
-| **Files** | Looks through the board and a memory card. Opens pictures, text and songs, renames and deletes, several at once if you like |
+| **Files** | Looks through the board and a memory card. Opens pictures (JPG, PNG, WebP, GIF, BMP, TIFF, SVG, TGA, PSD, ICO, QOI and more, large ones too), videos, text and songs, renames and deletes, several at once if you like |
 | **Share** | Receives songs, pictures and other files from [handsDeveloper](#pc-apps) over Wi-Fi. The board asks where to save them: memory card or board |
 | **Settings** | Wi-Fi, Bluetooth Low Energy, day and night, accent colour, version and updates |
-
-Photos is a placeholder for now.
 
 ### App Store
 
@@ -136,9 +135,15 @@ function Move(px, py) x, y = px, py end
 
 Apps from other people arrive here as a pull request and appear in the store when it is accepted. All functions are in the [guide](developer/templates/GUIDE.md).
 
+### Videos
+
+| All videos | The player |
+| --- | --- |
+| ![Videos](docs/videos.png) | ![Player](docs/video.png) |
+
 ### Share
 
-Open Share on the board, open **Share** in handsDeveloper on a PC in the same Wi-Fi, drop the files. The board can only be found while the app is open, and nothing is saved before someone says yes on its screen. Everything goes into the folder `Received`. Files travel without encryption, so use a Wi-Fi that you trust. [How the two talk to each other](developer/SHARE.md)
+Open Share on the board, open **Share** in handsDeveloper on a PC in the same Wi-Fi, drop the files. The board can only be found while the app is open, and nothing is saved before someone says yes on its screen. Everything goes into the folder `Received`. Videos, HEIC, AVIF and camera RAW photos are turned into the right kind on the PC first; long films arrive in parts of half an hour. Files travel without encryption, so use a Wi-Fi that you trust. [How the two talk to each other](developer/SHARE.md)
 
 | Ready | Where to? | On the way |
 | --- | --- | --- |
@@ -255,6 +260,8 @@ A new version goes into the second of two slots. If it crashes before it has bee
 | `site` | The [website](https://showaibbinnasir.github.io/hands-OS/): installer, guide and downloads |
 | `main/apps`, `main/lua` | The engine for downloaded apps, and the store on the board |
 | `main/remote`, `plat_remote.c` | The Remote app |
+| `main/video`, `plat_video.c` | Reading and playing videos |
+| `main/pics`, `main/webp` | Opening pictures of every kind |
 | `main/share`, `plat_share.c` | Share: receives files from a PC |
 | `main/agents`, `plat_agents.c` | The Agents app |
 | `store` | The [App Store](store/README.md): its apps, and the packages boards download |
@@ -275,4 +282,4 @@ The pictures are their fighters in Brawlers '87.
 
 ## Credits
 
-Games: [ESP32-P4-4.3-Touch-Gaming](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming) by Haider-Ontor (MIT). Icons: [Phosphor Icons](https://phosphoricons.com) (MIT). MP3 decoding: [minimp3](https://github.com/lieff/minimp3) (CC0). Pictures: [stb_image](https://github.com/nothings/stb) (public domain). Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use). Weather icons: [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). Their licences are in `licenses/`. Built with [LVGL](https://lvgl.io) and ESP-IDF.
+Games: [ESP32-P4-4.3-Touch-Gaming](https://github.com/Haider-Ontor/ESP32-P4-4.3-Touch-Gaming) by Haider-Ontor (MIT). Icons: [Phosphor Icons](https://phosphoricons.com) (MIT). WebP: [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD). SVG: [nanosvg](https://github.com/memononen/nanosvg) (zlib). MP3 decoding: [minimp3](https://github.com/lieff/minimp3) (CC0). Pictures: [stb_image](https://github.com/nothings/stb) (public domain). Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use). Weather icons: [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius (MIT). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). Their licences are in `licenses/`. Built with [LVGL](https://lvgl.io) and ESP-IDF.

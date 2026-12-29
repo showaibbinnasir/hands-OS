@@ -106,7 +106,7 @@ static const char *read_list(char *h, in_t *f)
         p = e + 1;
     }
     if (!n) return "bad";
-    SET(memset(S.name, 0, sizeof S.name); strcpy(S.pc, pc); S.n = n; S.total = sum; S.got = 0; S.at = S.saved = S.songs = 0; S.now[0] = S.msg[0] = 0; for (int i = 0; i < n && i < SH_SHOW; i++) share_clean_name(f[i].name, S.name[i], sizeof S.name[i]));
+    SET(memset(S.name, 0, sizeof S.name); strcpy(S.pc, pc); S.n = n; S.total = sum; S.got = 0; S.at = S.saved = S.songs = S.vids = 0; S.now[0] = S.msg[0] = 0; for (int i = 0; i < n && i < SH_SHOW; i++) share_clean_name(f[i].name, S.name[i], sizeof S.name[i]));
     return NULL;
 }
 static bool there(const char *p) { struct stat s; return !stat(p, &s); }
@@ -140,7 +140,7 @@ static int one_file(int fd, const in_t *f, int vol, const char *dir, uint8_t *b)
     w = -1;
     if (!good) { r = 0; goto out; }
     free_name(dir, name, path, sizeof path); if (rename(part, path)) { fail("It couldn't be saved."); say(fd, "stop\n"); goto out; }
-    r = 1; SET(S.saved++; S.songs += files_kind(name) == K_SONG);
+    r = 1; SET(S.saved++; S.songs += files_kind(name) == K_SONG; S.vids += files_kind(name) == K_VIDEO);
 out:
     if (w >= 0) close(w);
     if (r != 1) unlink(part);

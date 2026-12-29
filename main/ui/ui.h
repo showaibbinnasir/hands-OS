@@ -67,7 +67,7 @@ void panel_create(void); void panel_restyle(void); void panel_tick(void); void b
 typedef struct { const char *title; void (*build)(lv_obj_t *body); void (*tick)(void); void (*closed)(void); bool full;
     bool (*up)(void);                   // Back was pressed: true if the page itself went one step up
     const char *(*name)(void), *(*up_name)(void); } page_t;     // full: dark, edge to edge, draws its own content; name, up_name: titles that change
-extern const page_t PG_SHARE;
+extern const page_t PG_SHARE, PG_VIDEOS, PG_VIDEO;
 extern const page_t PG_SETTINGS, PG_NETWORK, PG_WIFI, PG_BT, PG_DISPLAY, PG_VERSION, PG_MUSIC, PG_SONGS, PG_WEATHER, PG_PLACES, PG_FILES, PG_FOLDER, PG_PICTURE, PG_TEXT, PG_ROBO, PG_ROBO_PART, PG_ROBO_PINS, PG_AGENTS, PG_AGENT_REQ, PG_AGENT_LOG, PG_STORE, PG_STORE_APP, PG_REMOTE, PG_REMOTE_MAKE, PG_REMOTE_PLAY;
 void page_open(const page_t *pg);       // from home: grows out of the tile; deeper: slides in
 void page_deep(const page_t *const *chain, int n);
@@ -90,7 +90,12 @@ bool wx_home(char *b, size_t n);
 bool panel_open(void); void bar_style(void); bool ui_asleep(void); void ui_wake(void);
 
 /* files */
+bool show_name(char *o, size_t n, const char *s);      // letters the fonts don't have become a single ?
 void files_tick(void); void files_home(char *b, size_t n);
+
+/* videos */
+void video_watch(const char *path);      // opens the player
+void videos_home(char *b, size_t n);
 
 /* share */
 void share_tick(void);

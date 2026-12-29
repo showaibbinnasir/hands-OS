@@ -34,7 +34,7 @@ def arr(name,a):
     return f'static const uint8_t {name}_px[]={{{b}}};\nconst lv_image_dsc_t {name}={{.header={{.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w={w},.h={h},.stride={w}}},.data_size={w*h},.data={name}_px}};\n'
 out='#include "lvgl.h"\n'
 ft=ImageFont.truetype(R+'fill/Phosphor-Fill.ttf',250)
-for i,n in enumerate(['gear-six','music-notes','image','cloud-sun','game-controller','folder','robot','terminal-window','joystick','storefront','share-network']):
+for i,n in enumerate(['gear-six','music-notes','film-strip','cloud-sun','game-controller','folder','robot','terminal-window','joystick','storefront','share-network']):
     im=Image.new('L',(264,264)); d=ImageDraw.Draw(im); d.text((132,132),chr(code[n]),font=ft,fill=255,anchor='mm')
     bb=im.getbbox(); im2=Image.new('L',(264,264)); im2.paste(im.crop(bb),((264-bb[2]+bb[0])//2,(264-bb[3]+bb[1])//2))
     out+=arr(f'app_icon_{i}',np.array(im2.resize((66,66),Image.LANCZOS)))

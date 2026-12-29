@@ -1,3 +1,8 @@
+## 1.2.0
+- Share turns videos into the kind the board plays: MP4, MOV, MKV, WebM and nearly every other. Watch them in the new Videos app of hands OS 1.9.0.
+- Photos from iPhones (HEIC), AVIF, JPEG XL and camera RAW files arrive as pictures the board can open.
+- After an update the app opens again by itself.
+
 ## 1.1.0
 - New: Share. Send songs, pictures and other files to a board on the same Wi-Fi. Needs hands OS 1.8.0 on the board.
 - Better first steps in the starter game and the starter tool.

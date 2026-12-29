@@ -6,6 +6,7 @@
 #include "music.h"
 #include "files/files.h"
 #include "weather/wx.h"
+#include "video/video.h"
 #include "games.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,7 +111,7 @@ static void snd_task(void *a)
             UNLOCK;
             continue;
         }
-        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on(), game = game_snd_on() || chime_on();
+        bool quiet = (!go && gain <= 0) || (have < 512 && !r_end) || !have, amb = amb_on(), game = game_snd_on() || chime_on() || vp_snd_on();
         if (quiet) gain = 0;
         if (quiet && !amb && !game) {                                 // nothing to say: keep the line quiet, then switch the amplifier off
             if (open && ++idle < 250) { memset(out, 0, sizeof out); esp_codec_dev_write(spk, out, sizeof out); }
@@ -140,6 +141,7 @@ static void snd_task(void *a)
         if (game && !quiet) for (int i = 0; i < 1024; i++) out[i] = out[i] * 5 / 9;        // the song steps back a little
         if (amb) amb_mix(out, 512, hz, go && !quiet);
         if (game_snd_on()) game_snd_mix(out, 512, hz);
+        vp_snd_mix(out, 512, hz);
         chime_mix(out, 512, hz);
         LOCK; if (n && r_job == job && rh - rt >= (uint32_t)n) { rt += n; played += n; } UNLOCK;
         if (n == 512) { uint8_t b[BANDS]; media_bands(mono, hz, b); memcpy(bands, b, sizeof b); }
@@ -307,7 +309,8 @@ static void lib_task(void *a)
         else if (sdmmc_get_status(card) != ESP_OK) {
             if (++miss >= 2) {
                 LOCK; if (S.on_card && S.cur >= 0) { S.playing = false; job++; } UNLOCK;
-                vTaskDelay(pdMS_TO_TICKS(200));
+                vp_t vd; vp_get(&vd); if (vd.on && vp_on_card(CARD_DIR)) vp_lost("The memory card was taken out.");
+                vTaskDelay(pdMS_TO_TICKS(300));
                 card_drop(); miss = 0;
                 rescan();
             }

@@ -30,6 +30,7 @@ static bool online(void) { return W.state == NET_CONNECTED; }
 static void wifi_cb(lv_event_t *e) { (void)e; page_open(&PG_WIFI); }
 static void again_cb(lv_event_t *e) { (void)e; share_ready(); }
 static void files_cb(lv_event_t *e) { (void)e; share_ready(); page_open(&PG_FILES); }
+static void videos_cb(lv_event_t *e) { (void)e; share_ready(); page_open(&PG_VIDEOS); }
 static void music_cb(lv_event_t *e) { (void)e; share_ready(); page_open(&PG_SONGS); }
 static void pick_cb(lv_event_t *e) { if ((int32_t)(plat_ticks() - S.since) < NEW_MS) return; share_answer((intptr_t)lv_event_get_user_data(e)); }        // a tap meant for the page before doesn't count
 static void stop_ok(bool ok, void *u) { (void)u; if (ok) share_stop(); }
@@ -90,13 +91,13 @@ static void b_end(lv_obj_t *f)
     bool ok = S.state == SH_DONE && S.saved; char s[140], a[24]; count_str(a, sizeof a, S.saved); uint32_t c = ok ? 0x3CC47C : COR; lv_obj_t *q = box(f, 0, 0, MW, 290); bg(q, c, 36); lv_obj_set_style_clip_corner(q, true, 0);
     dot(q, 150, 145, 330, 0xFFFFFF, 52); dot(q, 150, 145, 214, 0xFFFFFF, 70); badge(q, 150, 145, 122, CRM, ok ? IC_CHECK_CIRCLE : IC_WARNING_CIRCLE, &ic56); dot(q, 700, 268, 84, INK, 255);
     if (ok) snprintf(s, sizeof s, "%s saved", a); else strcpy(s, !strncmp(S.msg, "You stopped", 11) ? "Stopped" : "It didn't work"); lab(q, 316, 62, 400, s, fit(F_HEAD, true), INK);
-    if (ok) snprintf(s, sizeof s, "On the %s, in the folder " SH_DIR ".%s%s", S.vol == VOL_CARD ? "memory card" : "board", S.msg[0] ? " " : S.songs ? " Songs are in Music too." : "", S.msg);
+    if (ok) snprintf(s, sizeof s, "On the %s, in the folder " SH_DIR ".%s%s", S.vol == VOL_CARD ? "memory card" : "board", S.msg[0] ? " " : S.vids ? S.songs ? " Songs and videos have their own apps too." : " Watch them in Videos." : S.songs ? " Songs are in Music too." : "", S.msg);
     else if (S.saved) snprintf(s, sizeof s, "%s %s saved before that.", S.msg, S.saved == 1 ? "1 file was" : a); 
     else snprintf(s, sizeof s, "%s", S.msg);
     if (!ok && S.saved > 1) snprintf(s, sizeof s, "%s %s were saved before that.", S.msg, a);
     lv_obj_t *l = txt(q, s, fit(F_BODY, false), INK); lv_obj_set_pos(l, 316, 112); lv_obj_set_width(l, 360);
     if (!S.saved) { wide(f, 0, 306, MW, "Okay", T.row, T.text, again_cb); return; }
-    int w = S.songs ? 240 : 366, x = 0; if (S.songs) { wide(f, 0, 306, w, "Play songs", AMB, INK, music_cb); x = 252; } wide(f, x, 306, w, "Open Files", S.songs ? CRM : AMB, INK, files_cb); wide(f, x + w + 12, 306, w, "Done", T.row, T.text, again_cb);
+    bool two = S.songs || S.vids; int w = two ? 240 : 366, x = 0; if (two) { wide(f, 0, 306, w, S.vids ? "Watch" : "Play songs", AMB, INK, S.vids ? videos_cb : music_cb); x = 252; } wide(f, x, 306, w, "Open Files", two ? CRM : AMB, INK, files_cb); wide(f, x + w + 12, 306, w, "Done", T.row, T.text, again_cb);
 }
 static void gone_cb(lv_event_t *e) { (void)e; wave[0] = wave[1] = bar_ = pct_ = what_ = how_ = left_ = NULL; }
 static uint8_t kind(void) { return !online() && S.state <= SH_READY ? 0 : LV_MAX(S.state, SH_READY); }

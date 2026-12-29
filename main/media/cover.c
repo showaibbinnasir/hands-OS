@@ -1,5 +1,6 @@
 // Turns the picture inside a song into everything the player needs: a round cover, a thumbnail, a soft background and matching colours.
 #include "media.h"
+#include "../pics/pics.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,9 +19,7 @@ static void big_no(void *p) { if (p) BIG_FREE(p); }
 #define STBI_FREE(p) big_no(p)
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
-#define STBI_ONLY_PNG
-#define STBI_ONLY_JPEG
-#define STBI_ONLY_BMP
+#define STBI_MAX_DIMENSIONS 20000
 #define STBI_NO_STDIO
 #define STBI_NO_THREAD_LOCALS
 #include "stb_image.h"
@@ -58,11 +57,22 @@ static int out_cb(JDEC *j, void *bmp, JRECT *r)
         if (x < io->o->w && y < io->o->h) { uint8_t *d = io->o->px + (y * io->o->w + x) * 3; d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; }
     return 1;
 }
+uint8_t *pics_stb(const uint8_t *f, size_t n, int *w, int *h)
+{
+    int c; if (!stbi_info_from_memory(f, n, w, h, &c) || *w < 1 || *h < 1 || *w > 20000 || *h > 20000 || (uint64_t)*w * *h > 20000000 || !pics_room((size_t)*w * *h * 5) || (f[0] == 0xFF && !pics_room((size_t)*w * *h * 8))) return NULL;
+    return stbi_load_from_memory(f, n, w, h, &c, 4);
+}
+static bool other(uint8_t *f, size_t n, int sw, int sh, rgb_t *o, int *rw, int *rh)       // everything that isn't an ordinary photo
+{
+    int w, h, a, b; uint8_t *p = pics_open(f, n, sw, sh, &w, &h, rw ? rw : &a, rh ? rh : &b); if (!p) return false;
+    pics_flat(p, w * h); for (int i = 1; i < w * h; i++) { uint8_t *d = p + i * 3; const uint8_t *q = p + i * 4; uint8_t r = q[0], g = q[1], l = q[2]; d[0] = r; d[1] = g; d[2] = l; }
+    o->px = p; o->w = w; o->h = h; return true;
+}
 static bool decode(const track_t *t, rgb_t *o)
 {
     memset(o, 0, sizeof *o);
     if (t->cover_len < 64 || t->cover_len > 6000000) return false;
-    uint8_t *f = BIG_ALLOC(t->cover_len);
+    uint8_t *f = BIG_ALLOC(t->cover_len + 1);
     FILE *h = fopen(t->path, "rb");
     size_t got = 0;
     if (f && h) {
@@ -80,11 +90,7 @@ static bool decode(const track_t *t, rgb_t *o)
         }
         free(w);
     }
-    if (!ok && got == t->cover_len) {       // PNG, and the JPEG kind the small decoder can't read
-        int w, hh, n;
-        if (o->px) { BIG_FREE(o->px); o->px = NULL; }
-        if (stbi_info_from_memory(f, got, &w, &hh, &n) && w >= 16 && hh >= 16 && w <= 4000 && hh <= 4000 && w * hh <= 2300000 && (o->px = stbi_load_from_memory(f, got, &w, &hh, &n, 3))) { o->w = w; o->h = hh; ok = true; }
-    }
+    if (!ok && got == t->cover_len) { if (o->px) { BIG_FREE(o->px); o->px = NULL; } ok = other(f, got, 300, 300, o, NULL, NULL); }       // PNG and the rest, and the JPEG kind the small decoder can't read
     if (f) BIG_FREE(f);
     if (!ok && o->px) { BIG_FREE(o->px); o->px = NULL; }
     return ok;
@@ -269,7 +275,7 @@ bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
 {
     FILE *h = fopen(path, "rb"); if (!h) return false;
     fseek(h, 0, SEEK_END); long len = ftell(h); fseek(h, 0, SEEK_SET);
-    uint8_t *f = len >= 16 && len <= 8000000 ? BIG_ALLOC(len) : NULL; long got = 0; rgb_t o = { 0 }; bool ok = false; int turn = 1;
+    uint8_t *f = len >= 16 && len <= 20000000 && pics_room(len + 1) ? BIG_ALLOC(len + 1) : NULL; long got = 0; rgb_t o = { 0 }; bool ok = false; int turn = 1;
     while (f && got < len) { size_t w = len - got, k = fread(f + got, 1, w > 16384 ? 16384 : w, h); if (!k) break; got += k; }
     fclose(h);
     if (!f || got != len) { if (f) BIG_FREE(f); return false; }
@@ -286,8 +292,8 @@ bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
         free(w);
     }
     if (!ok) {
-        int w, hh, n; if (o.px) { BIG_FREE(o.px); o.px = NULL; }
-        if (stbi_info_from_memory(f, len, &w, &hh, &n) && w > 0 && hh > 0 && w <= 6000 && hh <= 6000 && w * hh <= 2300000 && (o.px = stbi_load_from_memory(f, len, &w, &hh, &n, 3))) { o.w = w; o.h = hh; ok = true; *rw = turn >= 5 ? hh : w; *rh = turn >= 5 ? w : hh; }
+        if (o.px) { BIG_FREE(o.px); o.px = NULL; }
+        bool side = turn >= 5; int a, b; if ((ok = other(f, len, side ? SH : SW, side ? SW : SH, &o, &a, &b))) { *rw = side ? b : a; *rh = side ? a : b; }
     }
     BIG_FREE(f);
     breathe();
@@ -318,6 +324,23 @@ bool pic_file(const char *path, uint16_t *out, int *rw, int *rh)
             BIG_FREE(b);
         } else ok = false;
     }
+    if (o.px) BIG_FREE(o.px);
+    return ok;
+}
+bool pic_small(const uint8_t *f, size_t n, uint16_t *out, int w, int h)      // one picture of a video, cut to fill w x h
+{
+    rgb_t o = { 0 }; void *k = malloc(8192); JDEC jd; io_t io = { f, f + n, &o }; bool ok = false;
+    if (k && jd_prepare(&jd, in_cb, k, 8192, &io) == JDR_OK && jd.width >= 16 && jd.height >= 16) {
+        int sc = 0; while (sc < 3 && (jd.width >> (sc + 1)) >= w && (jd.height >> (sc + 1)) >= h) sc++;
+        o.w = jd.width >> sc; o.h = jd.height >> sc; if ((o.px = BIG_ALLOC(o.w * o.h * 3))) ok = (io.sc = sc, jd_decomp(&jd, out_cb, 0)) == JDR_OK;
+    }
+    free(k); uint8_t *b = ok ? BIG_ALLOC(w * h * 3) : NULL;
+    if (b) {
+        int cw = o.w, ch = o.w * h / w; if (ch > o.h) { ch = o.h; cw = o.h * w / h; }
+        shrink(&o, (o.w - cw) / 2, (o.h - ch) / 2, cw, ch, b, w, h);
+        for (int i = 0; i < w * h; i++) { const uint8_t *p = b + i * 3; out[i] = p[0] >> 3 << 11 | p[1] >> 2 << 5 | p[2] >> 3; }
+        BIG_FREE(b);
+    } else ok = false;
     if (o.px) BIG_FREE(o.px);
     return ok;
 }

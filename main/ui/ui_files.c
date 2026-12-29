@@ -35,7 +35,7 @@ static bool when_word(char *b, size_t n, uint32_t t, bool clock)
     if (clock && !cfg.h24) strncat(b, v.tm_hour < 12 ? " am" : " pm", n - strlen(b) - 1);
     return true;
 }
-static bool show_name(char *o, size_t n, const char *s)       // letters the fonts don't have become a single ?; false when that happened
+bool show_name(char *o, size_t n, const char *s)       // letters the fonts don't have become a single ?; false when that happened
 {
     size_t k = 0; bool gap = false, all = true;
     while (*s && k + 4 < n) {
@@ -238,7 +238,7 @@ static lv_obj_t *sheet_card(int y, int w, int h)
 }
 static file_t pick;                      // the file the sheet is about; a copy, because the list can change underneath
 static void open_file(void);
-static bool can_open(int k) { return k <= K_TEXT; }
+static bool can_open(int k) { return k == K_VIDEO || k <= K_TEXT; }
 static void changed(work_t *w)
 {
     char m[90];
@@ -347,12 +347,12 @@ static void s_about(lv_event_t *e)
         l = txt(c, H[k], fb, T.text2); lv_obj_set_pos(l, 0, y); l = txt(c, n, fb, T.text); lv_obj_set_pos(l, 110, y); one_line(l, 402, fb);
         y += lv_font_get_line_height(fb) + 8;
     }
-    if (!op) { l = txt(c, pick.kind == K_VIDEO ? "Videos can't be played on the board yet." : "The board has no way to open this kind of file.", fnt(F_CAP, false), T.text2); lv_obj_set_pos(l, 0, y); lv_obj_set_width(l, 512); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    if (!op) { l = txt(c, "The board has no way to open this kind of file.", fnt(F_CAP, false), T.text2); lv_obj_set_pos(l, 0, y); lv_obj_set_width(l, 512); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
     if (!op && !v.writable) return;
     lv_obj_t *r = box(c, 0, y + 10, 512, 50); lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW); lv_obj_set_style_pad_column(r, 12, 0);
     lv_obj_t *p[3]; int m = 0;
     if (v.writable) { p[m++] = pill(r, "Delete", false, s_delete, NULL); lv_obj_set_style_text_color(lv_obj_get_child(p[0], 0), COL(T.danger), 0); p[m++] = pill(r, "Rename", false, s_rename, NULL); }
-    if (op) p[m++] = pill(r, pick.kind == K_SONG ? "Play" : "Open", true, s_open, NULL);
+    if (op) p[m++] = pill(r, pick.kind == K_SONG || pick.kind == K_VIDEO ? "Play" : "Open", true, s_open, NULL);
     for (int k = 0; k < m; k++) { lv_obj_set_flex_grow(p[k], 1); lv_obj_set_style_pad_hor(p[k], 8, 0); }
 }
 
@@ -511,7 +511,7 @@ static void b_picture(lv_obj_t *b)
     P.name = txt(b, "", f, 0xFFFFFF); one_line(P.name, 420, f); lv_obj_set_style_text_align(P.name, LV_TEXT_ALIGN_RIGHT, 0); lv_obj_set_pos(P.name, SW - 24 - 420, 44);
     P.info = txt(b, "", fnt(F_CAP, false), 0xE4E9F4); lv_obj_align(P.info, LV_ALIGN_TOP_RIGHT, -24, 46 + lh);
     P.spin = spinner(b, 44); lv_obj_center(P.spin);
-    P.msg = txt(b, "This picture can't be shown. It may be damaged or too large.", fnt(F_BODY, false), 0xC3CDE2); lv_obj_center(P.msg);
+    P.msg = txt(b, "This picture can't be shown here. Send it with Share in handsDeveloper: it turns HEIC, AVIF and very large pictures into ones the board opens.", fnt(F_BODY, false), 0xC3CDE2); lv_obj_set_width(P.msg, 560); lv_obj_set_style_text_align(P.msg, LV_TEXT_ALIGN_CENTER, 0); lv_obj_center(P.msg);
     int n = 0; for (int i = 0; i < L.n; i++) n += L.f[i].kind == K_PICTURE;
     if (n > 1) for (int i = 0; i < 2; i++) {
         lv_obj_t *q = box(b, i ? SW - 76 : 20, SH / 2 - 28, 56, 56); bg(q, 0x000000, 28); lv_obj_set_style_bg_opa(q, 110, 0); lv_obj_set_style_bg_color(q, COL(0x5A6480), LV_STATE_PRESSED);
@@ -559,6 +559,8 @@ static void open_file(void)
         full(p, sizeof p, L.path, pick.name); static track_t t; music_t m; plat_music_get(&m);
         for (int i = 0; plat_music_track(i, &t); i++) if (!strcasecmp(t.path, p)) { plat_music_play(i); page_open(&PG_MUSIC); return; }
         toast(IC_INFO, T.accent, m.scanning ? "Still reading the songs. Try again in a moment." : "This song can't be played");
+    } else if (pick.kind == K_VIDEO) {
+        full(p, sizeof p, L.path, pick.name); video_watch(p);
     } else if (pick.kind == K_PICTURE) {
         for (int i = 0; i < L.n; i++) if (!strcmp(L.f[i].name, pick.name)) { p_closed = false; p_free(); if (p_load(i)) page_open(&PG_PICTURE); return; }
     } else if (pick.kind == K_TEXT) {

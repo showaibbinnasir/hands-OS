@@ -9,6 +9,7 @@ const APPS = [
   { name: 'RoboStart', line: 'Plug in a part and see it work. No code needed.', icon: 'robot', c: ['#FFAE00', '#F08A00'], bg: 'robo', to: '#app-robo', art: 1 },
   { name: 'Remote', line: 'Design your own controller. Drag, teach, play.', icon: 'joystick', c: ['#F2604D', '#C93E2C'], bg: 'remote', to: '#app-remote', art: 1 },
   { name: 'Music', line: 'Plays MP3 files', icon: 'music-notes', c: ['#F0508E', '#7A2BC4'], bg: 'music', to: '#app-music', pics: [pic('player', 'The player with cover and controls'), pic('music_home', 'Music on the home screen')] },
+  { name: 'Videos', line: 'Films and clips, in full screen', icon: 'film-strip', c: ['#2FCFB0', '#0D6E7A'], bg: 'teal', to: '#app-videos', pics: [pic('videos', 'All videos with a small picture of each'), pic('video', 'The player with its controls')] },
   { name: 'Weather', line: 'Forecast for anywhere', icon: 'cloud-sun', c: ['#FFA85C', '#C4553F'], bg: 'weather', to: '#app-weather', pics: [pic('weather_sun', 'A sunny day'), pic('weather_rain', 'Rain running down the glass')] },
   { name: 'Agents', line: 'Answer your AI agents from the desk', icon: 'terminal-window', c: ['#8BD450', '#2B8A50'], bg: 'agents', to: '#app-agents', pics: [pic('agents', 'The board asks whether a command may run')] },
   { name: 'Files', line: 'Board storage and memory card', icon: 'folder', c: ['#FFC247', '#B5651D'], bg: 'files', to: '#app-files', pics: [pic('files', 'Free space on the board and the card'), pic('files_select', 'Choosing several files')] },

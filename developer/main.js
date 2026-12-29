@@ -1,6 +1,6 @@
 // handsDeveloper: the window, the files on this computer, GitHub, and updating itself.
 const { app, BrowserWindow, dialog, ipcMain, protocol, net, powerSaveBlocker, safeStorage, shell } = require('electron')
-const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), { spawn } = require('child_process'), gh = require('./github.js'), sh = require('./share.js')
+const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), { spawn } = require('child_process'), gh = require('./github.js'), sh = require('./share.js'), cv = require('./convert.js')
 const { unzipSync } = require('fflate'); let win, state, watcher
 const TEST = process.env.HANDS_TEST, HOME = () => TEST ? path.join(TEST, 'projects') : path.join(app.getPath('documents'), 'handsDeveloper'), STATE = () => path.join(app.getPath('userData'), 'state.json')
 if (TEST) app.setPath('userData', path.join(TEST, 'data'))
@@ -50,12 +50,22 @@ async function checkUpdate(by) {
 }
 
 /* ---- Share: files to a board on the same Wi-Fi ---- */
-let toSend = [], job = null; const boards = sh.finder(l => send('boards', l)), shown = () => toSend.map(f => ({ name: f.name, size: f.size, big: f.big }))
-function shareAdd(paths) { const g = sh.gather([...toSend.map(f => f.path), ...paths]); toSend = g.files; return { files: shown(), more: g.more } }
+let toSend = [], job = null; const boards = sh.finder(l => send('boards', l)), shown = () => toSend.map(f => ({ name: f.name, size: f.size, big: f.big && !f.make, make: f.make }))
+function shareAdd(paths) { const g = sh.gather([...toSend.map(f => f.path), ...paths]); toSend = g.files; for (const f of toSend) f.make = cv.needs(f); return { files: shown(), more: g.more } }
 async function shareSend(address) {
-  if (job) throw Error('Something is being sent already.'); if (!toSend.length) throw Error('Choose files first.'); if (toSend.some(f => f.big)) throw Error('One of the files is too big. Up to 4 GB work.')
+  if (job) throw Error('Something is being sent already.'); if (!toSend.length) throw Error('Choose files first.'); if (toSend.some(f => f.big && !f.make)) throw Error('One of the files is too big. Up to 4 GB work.')
   let now = {}, told = 0, late; const tell = o => { const calm = 'got' in o && !('state' in o); Object.assign(now, o); clearTimeout(late); if (calm && Date.now() - told < 100) { late = setTimeout(() => { told = Date.now(); send('sharing', now) }, 100); return } told = Date.now(); send('sharing', now) }, awake = powerSaveBlocker.start('prevent-app-suspension')
-  try { job = sh.sender(address, toSend, tell); const r = await job.run; toSend = []; return r } catch (e) { return { error: e.message, saved: e.saved || 0 } } finally { clearTimeout(late); job = null; powerSaveBlocker.stop(awake) }
+  const dir = path.join(app.getPath('temp'), 'handsDeveloper-share'), left = []; let stopped = false, child
+  try {
+    fs.rmSync(dir, { recursive: true, force: true }); job = { stop() { stopped = true; child?.kill() } }; const list = [], work = toSend.filter(f => f.make)
+    for (const f of toSend) {                              // first everything gets its right kind, then it is sent in one go
+      if (stopped) throw Error('You stopped it.'); if (!f.make) { list.push(f); continue }
+      fs.mkdirSync(dir, { recursive: true }); tell({ state: 'preparing', file: f.name, at: work.indexOf(f), of: work.length, pct: 0 })
+      try { list.push(...await cv.convert(f, dir, pct => send('sharing', Object.assign(now, { pct })), c => { child = c })) } catch (e) { if (stopped) throw Error('You stopped it.'); left.push(`${f.name}: ${e.message}`) }
+    }
+    if (stopped) throw Error('You stopped it.'); if (!list.length) throw Error(`Nothing could be converted. ${left[0]}.`)
+    job = sh.sender(address, list, tell); const r = await job.run; toSend = []; return { ...r, left }
+  } catch (e) { return { error: e.message, saved: e.saved || 0 } } finally { clearTimeout(late); job = null; powerSaveBlocker.stop(awake); fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }, () => { }) }
 }
 
 /* ---- what the window may ask for ---- */
@@ -81,7 +91,7 @@ const DO = {
   shareLook: on => on ? boards.start() : boards.stop(), shareAt: a => boards.at(String(a).trim()), shareAdd, shareSend, shareStop: () => job?.stop(),
   shareDrop: i => { i < 0 ? toSend = [] : toSend.splice(i, 1); return shown() },
   sharePick: async folder => { const r = await dialog.showOpenDialog(win, { properties: [folder ? 'openDirectory' : 'openFile', 'multiSelections'], title: folder ? 'Choose folders to send' : 'Choose files to send' }); return r.canceled ? null : shareAdd(r.filePaths) },
-  status: (sha, n) => gh.status(token(), sha, n), update: () => checkUpdate('user'), restart: () => updater?.quitAndInstall(true, true)
+  status: (sha, n) => gh.status(token(), sha, n), update: () => checkUpdate('user'), restart: () => updater?.quitAndInstall(false, true)
 }
 for (const c in DO) ipcMain.handle(c, async (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://hands/')) return { __error: 'no' }; try { return await DO[c](...a) } catch (x) { return { __error: x.message || String(x) } } })
 
@@ -94,7 +104,7 @@ app.whenReady().then(() => {
 /* GitHub starts the finished program once with this set, before it may be released: it has to open the store, make an app and pass its checks */
 if (process.env.HANDS_SMOKE) app.whenReady().then(() => win.webContents.once('did-finish-load', async () => {
   let ok = false, why = ''; const wait = s => win.webContents.executeJavaScript(`new Promise((r, n) => { const t = Date.now(), f = () => document.querySelector(${JSON.stringify(s)}) ? r(1) : Date.now() - t > 90000 ? n('no ' + ${JSON.stringify(s)}) : setTimeout(f, 200); f() })`), js = s => win.webContents.executeJavaScript(s), pic = async n => fs.writeFileSync(path.join(process.env.HANDS_SMOKE, n), (await win.webContents.capturePage()).toPNG())
-  try { await wait('.hero'); await new Promise(r => setTimeout(r, 1200)); await pic('store.png'); await js(`document.querySelectorAll('#rail button')[1].click()`); await wait('.drop'); await js(`document.querySelector('#page .btn.amb').click(); document.querySelector('.box input').value = 'Smoke Test'; document.querySelector('.box .btn.amb').click()`); await wait('.board canvas'); await js(`document.querySelectorAll('.steps button')[1].click()`); await wait('.chk'); await pic('check.png'); if (process.env.HANDS_AS) { await checkUpdate('user'); for (let i = 0; i < 90 && up.state === 'loading'; i++) await new Promise(r => setTimeout(r, 1000)); if (up.state !== 'ready') throw Error('update: ' + JSON.stringify(up)) } ok = await js(`!document.querySelector('.card .chk.fail')?.closest('.card')?.textContent.startsWith('The app')`); why = 'update: ' + up.state + ' ' + (up.next || '') + '\n' + await js(`document.querySelector('.work').innerText`) } catch (e) { why = String(e) }
+  try { await wait('.hero'); await new Promise(r => setTimeout(r, 1200)); await pic('store.png'); await js(`document.querySelectorAll('#rail button')[1].click()`); await wait('.drop'); await js(`document.querySelector('#page .btn.amb').click(); document.querySelector('.box input').value = 'Smoke Test'; document.querySelector('.box .btn.amb').click()`); await wait('.board canvas'); await js(`document.querySelectorAll('.steps button')[1].click()`); await wait('.chk'); await pic('check.png'); if (process.env.HANDS_AS) { await checkUpdate('user'); for (let i = 0; i < 90 && up.state === 'loading'; i++) await new Promise(r => setTimeout(r, 1000)); if (up.state !== 'ready') throw Error('update: ' + JSON.stringify(up)) } if (require('child_process').spawnSync(cv.FF(), ['-version'], { windowsHide: true }).status !== 0) throw Error('the converter does not start: ' + cv.FF()); ok = await js(`!document.querySelector('.card .chk.fail')?.closest('.card')?.textContent.startsWith('The app')`); why = 'update: ' + up.state + ' ' + (up.next || '') + '\n' + await js(`document.querySelector('.work').innerText`) } catch (e) { why = String(e) }
   fs.writeFileSync(path.join(process.env.HANDS_SMOKE, 'result.txt'), (ok ? 'PASS\n' : 'FAIL\n') + why); app.exit(ok ? 0 : 1)
 }))
 app.on('window-all-closed', () => app.quit())
