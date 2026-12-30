@@ -1,0 +1,13 @@
+id=postcardslope
+name=Postcard Slopes
+line=Ride the mail downhill through five places
+version=1.0
+kind=game
+api=1
+maker=Showaib bin Nasir
+by=showaibbinnasir
+c1=B06BE0
+c2=4E2A8C
+kit=yes
+date=2026-12-30
+about=A one-button ride with real slope physics. Jump, turn backflips, grind wires and rooftops, and leap over chasms in slow motion as the camera swings round to your face. Scotland, the Alps, London, Chittagong and New York, by day, night, snow and storm. 180 goals, six riders, a wingsuit and a calm Zen ride.
