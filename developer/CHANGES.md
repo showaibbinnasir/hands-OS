@@ -1,3 +1,9 @@
+## 1.3.0
+- Update an app that is already in the store. Press Update on the app, drop the new folder or zip, and it takes the old one's place. No second app, no new name.
+- New files with the name of one of your apps: handsDeveloper asks whether they are an update.
+- The Store page shows whether this is a new app or an update, and you can switch.
+- Name, description, colors and missing pictures come from the store, and the version goes up by itself.
+
 ## 1.2.0
 - Share turns videos into the kind the board plays: MP4, MOV, MKV, WebM and nearly every other. Watch them in the new Videos app of hands OS 1.9.0.
 - Photos from iPhones (HEIC), AVIF, JPEG XL and camera RAW files arrive as pictures the board can open.

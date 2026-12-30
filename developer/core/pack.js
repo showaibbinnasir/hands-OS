@@ -44,4 +44,13 @@ export function readReadme(md) {
 }
 export const makeId = n => n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 13)
 export const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false }
+/* Updates: which version comes next, which of my apps a new folder probably belongs to, and giving it that app's place in the store */
+export const nextVersion = v => { const n = String(v).split('.').map(Number); return `${n[0] || 0}.${(n[1] || 0) + 1}` }
+export function likely(info, catalog, login) {       // my apps, the most similar first. sure: it has the same name or the same ID
+  const w = s => (s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), n = w(info.name), l = catalog.filter(a => login && (a.by || '').toLowerCase() === login.toLowerCase())
+  const rate = a => { const m = w(a.name); return m === n ? 3 : a.id === makeId(info.name || '') ? 2 : n.length > 3 && m.length > 3 && (m.startsWith(n) || n.startsWith(m)) ? 1 : 0 }; return l.map(a => ({ app: a, rate: rate(a) })).sort((a, b) => b.rate - a.rate)
+}
+export function adopt(info, app) {                   // the store's own words stay; only the version goes up
+  const o = { ...info }; for (const k of ['id', 'name', 'line', 'about', 'kind', 'maker', 'c1', 'c2']) if (app[k]) o[k] = app[k]; if (!/^\d+\.\d+(\.\d+)?$/.test(o.version || '') || !newer(o.version, app.version)) o.version = nextVersion(app.version); return o
+}
 export function readIndex(t) { const l = t.split('\n').filter(Boolean); if (!l[0]?.startsWith('HSTORE\t')) throw Error('The store list could not be read.'); return l.slice(1).map(r => { const c = r.split('\t'); return { id: c[0], name: c[1], line: c[2], version: c[3], kind: c[4], api: +c[5], size: +c[6], sha: c[7], c1: c[8], c2: c[9], maker: c[10], shots: +c[11], about: c[12], by: c[13] || '', date: c[14] || '' } }) }

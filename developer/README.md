@@ -11,6 +11,8 @@ Make apps for [hands OS](https://github.com/showaibbinnasir/hands-OS), play them
 3. **Checks** plays the app for two and a half minutes of board time and looks at logo, screenshots and details.
 4. **Publish** sends it to `store/apps/` here. GitHub runs the same checks, packs it, and the boards see it a few minutes later.
 
+**A new version?** Press **Update** on your app and drop the new folder or zip. It keeps its place, name and description in the store, and the version goes up. Boards that have the app offer the update.
+
 **Share** sends songs, pictures, videos and other files to a board on the same Wi-Fi. Videos and special photos (HEIC, AVIF, RAW) are converted first. It needs hands OS 1.8.0 or newer, with Share open on the board.
 
 ## How it is built
