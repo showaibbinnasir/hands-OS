@@ -1,0 +1,13 @@
+id=serpentine
+name=Serpentine
+line=The classic snake, seen from its own head
+version=1.2
+kind=game
+api=1
+maker=Showaib bin Nasir
+by=showaibbinnasir
+c1=B06BE0
+c2=4E2A8C
+kit=yes
+date=2026-12-30
+about=You are the snake. Ride on its head through 12 mazes, eat apples, chase the bonus bug and grab ghost, slow motion and shrink. Watch out for walls, other snakes and your own tail. With a retro phone map, endless mode and a scoreboard.
