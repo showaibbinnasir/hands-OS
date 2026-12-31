@@ -13,8 +13,10 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 - Red lights mean a chasm: jump at the edge.
 - Animals slow you down and shake out coins. Two bumps in a row knock you over.
 - Tricks fill Flow. With a wingsuit from the depot and full Flow, tap in the air to glide.
-- In Chittagong, jump over the rickshaws. Smash one and its puller runs after you for ten seconds.
+- The further you ride, the faster and harder it gets.
+- In Chittagong, jump over the rickshaws. Every one you smash sends a puller after you for ten seconds. If they catch you, it is game over.
+- Jump high to meet a plane or a jet.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.5
+**Version:** 1.6
 **Kind:** game

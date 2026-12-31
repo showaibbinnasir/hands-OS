@@ -13,6 +13,7 @@ local DAY       = 170       -- seconds from one sunrise to the next
 local SLOW      = .2        -- how slow time gets above a chasm. 1 is normal
 local CLOSE     = 1.95      -- how far the camera goes in during slow motion. The normal view is .85
 local BIG       = 1.35      -- seconds in the air that count as a big jump, which gives a boost on landing
+local FASTER    = .36      -- how much faster the ride gets in the end. .36 is a third more speed
 local STRICT    = .95       -- how far off the slope a landing may be, in radians, before it is a crash
 
 -- The rider. The pictures are baked from a 3D model with its real materials: see README.md. More riders can be added here later
@@ -96,7 +97,7 @@ local function recall()
   for i = 1, 3 do S.prog[i], S.done[i] = t[14 + i * 2], t[15 + i * 2] end
   S.gfx, S.fps = t[22] or 1, t[23] or 1
 end
-local function snd(a, b, ms, n, v) if S.sound == 1 then tone(a, b, ms, n, (v or .3) * (voiceT >= 0 and .6 - .25 * voiceL or 1)) end end      -- everything else steps back while the voice shouts
+local function snd(a, b, ms, n, v) if S.sound == 1 then tone(a, b, ms, n, (v or .3) * (voiceT >= 0 and .9 - .12 * voiceL or 1)) end end      -- everything else steps back just a little while someone shouts
 function snd_(...) if S.sound == 1 then tone(...) end end
 voiceT, voiceL = -1, 0
 
@@ -114,11 +115,17 @@ end
 -- H is the height of the snow, one number every 16 units. It is made from slopes that flow into each other
 local H, gi, gy, gs = {}, 0, 0, .25
 local chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {}
-ricks, nextRick, wreck, chase = {}, 0, {}, nil                 -- rickshaws, the pieces of a broken one, and the puller who runs after you
+ricks, nextRick, wreck, chasers = {}, 0, {}, {}                -- rickshaws, the pieces of a broken one, and the pullers who run after you
+planes, planeCd, farPlane, stage = {}, 5, nil, 0              -- aircraft that cross the way, and one far up in the sky
 beasts, birds, nextBeast, nextBird = {}, {}, 0, 0             -- animals that run on the slope, and birds that fly up
 local last, treeAt, tail, nextBox, nextKite = "", 0, 0, 0, 0
 local function put(s) gi = gi + 1 gy = gy + s * 16 H[gi] = gy end
+-- How fast the ride is at m metres: quick to rise at first, then slower. The mountain is stretched by the same number, so there is always time to react
+function paceAt(m) if auto_ or zen_ then return 1 end return 1 + FASTER * (1 - math.exp(-max(0, m) / 1900)) end
+STAGE = { 450, 1100, 2000, 3200, 4800, 7000 }                -- metres where a new stage begins, each with something new on the slope
+pace, SP, balls = 1, 1, {}
 local function seg(len, to)
+  len = len * SP
   local n, a = max(1, len // 16), gs
   for i = 1, n do put(a + (to - a) * (1 - cos(pi * i / n)) / 2) end
   gs = to
@@ -141,16 +148,19 @@ local FEATURE = {
   roll = function() seg(rnd(220, 340), .44 + rnd() * .14) seg(rnd(60, 200), gs) local x = gi * 16 seg(rnd(200, 300), rnd() * .1 - .06) seg(170, .27) stampRow(x + 60, rnd(4, 8), 26, 0) end,
   steep = function() seg(280, .52) local x = gi * 16 seg(rnd(300, 620), .52) stampRow(x, 8, 26, 0) seg(320, .22) end,
   rocks = function(hard)
-    seg(360, .25) for _ = 1, rnd(1, 1 + floor(hard * 2.4)) do seg(620, .24 + rnd() * .05) local x = gi * 16 seg(380, gs) rocks[#rocks + 1] = { x = x, s = .9 + rnd() * .35 } if rnd() < .7 then stampRow(x - 150, 9, 40, 118) end end
+    seg(360, .25) for _ = 1, rnd(1, 1 + floor(hard * 2.4)) do seg(620, .24 + rnd() * .05) local x = gi * 16 seg(380, gs) rocks[#rocks + 1] = { x = x, s = .9 + rnd() * .35 } if hard > .2 and rnd() < hard then rocks[#rocks + 1] = { x = x + 46, s = .8 + rnd() * .3 } end if rnd() < .7 then stampRow(x - 150, 9, 40, 118) end end
   end,
   chasm = function(hard)
     seg(360, .27) seg(980, .27) seg(260, -.24)      -- a long, even run-up, so nobody flies into it by accident
-    local x0, w, y0 = gi * 16, floor((390 + hard * 150 + rnd(0, 40)) / 16) * 16, gy
+    local x0, w, y0 = gi * 16, floor((390 + hard * 150 + rnd(0, 40)) * SP / 16) * 16, gy
     local n, drop = w // 16, 95 + rnd(0, 30)
     for i = 1, n do gi = gi + 1 gy = y0 + drop * i / n H[gi] = gy end
     local c = { x0 = x0, x1 = x0 + w, y = y0, w = w, l = {}, r = {} } chasms[#chasms + 1] = c
     for _, q in ipairs { c.l, c.r } do local o = 16 for k = 1, 8 do q[k] = { o, 40 + rnd(0, 46) } o = max(-22, min(30, o + rnd(-30, 22))) end end      -- the broken edge of the ice
     gs = .38 seg(560, .42) for j = 0, 9 do local t = j / 9 stamps[#stamps + 1] = { x0 + w * t, y0 + drop * t - 120 - 120 * sin(pi * t) } end seg(260, .24)
+  end,
+  balls = function(hard)                                       -- something heavy rolls down in front of you
+    seg(500, .27) for _ = 1, hard > .55 and rnd(1, 2) or 1 do seg(760, .27) balls[#balls + 1] = { x = gi * 16 - 200, v = 0, a = 0, s = .9 + rnd() * .3 } stampRow(gi * 16 - 190, 6, 60, 60) end seg(420, .25)
   end,
   wire = function() seg(200, .27) seg(120, .27) local x, l = gi * 16, rnd(800, 1900) seg(l + 200, .27) rail(x, x + l, 104, "wire") end,
   roof = function() seg(200, .2) seg(100, .2) local x, l = gi * 16, rnd(420, 640) seg(l + 220, .2) rail(x, x + l, 98, "roof") if rnd() < .5 then local a = gi * 16 l = rnd(400, 560) seg(l + 240, .2) rail(a, a + l, 98, "roof") end end,
@@ -160,12 +170,13 @@ local function feature()
   local x0, m, f = gi * 16, gi / 2
   repeat f = ORDER[rnd(#ORDER)] until f ~= last or f == "roll"
   if m < 60 then f = "roll" elseif m < 170 and (f == "chasm" or f == "rocks") then f = "wire" end
-  last = f FEATURE[f](min(1, m / 4500))
+  if (f == "wire" or f == "roll" or f == "steep") and rnd() < min(.42, m / 6500) then f = rnd() < .5 and "rocks" or m > STAGE[1] and "balls" or f end      -- further down, quiet stretches turn into hard ones
+  SP = paceAt(m) last = f FEATURE[f](min(1, m / 3600))
   local x1 = gi * 16
   if x1 > nextBox and f ~= "chasm" then nextBox = x1 + rnd(5200, 9000) boxes[#boxes + 1] = { x = x1 - 60, y = hs(x1 - 60) - 74, k = rnd(1, 3) } end
   if x1 > nextKite then nextKite = x1 + rnd(4200, 8200) kites[#kites + 1] = { x = x1 - 20, y = hs(x1 - 20) - 58, p = rnd() * 6, c = ({ RED, 0xE8A33D, 0x2F73B8 })[rnd(3)] } end
-  if x1 > nextBeast and m > 100 and f ~= "chasm" then nextBeast = x1 + rnd(2600, 5200) local n = rnd(1, 3) for j = 1, n do beasts[#beasts + 1] = { x = x1 - 40 - j * rnd(46, 70), v = 0, top = rnd(250, 330), ph = rnd() * 6, s = .85 + rnd() * .3, h = 0, z = rnd(-10, 14) } end end
-  if x1 > nextRick and f ~= "chasm" and f ~= "rocks" and (S.place - 1 + floor((x1 - 200) / 32 / PLACE_LEN)) % 5 + 1 == 4 then nextRick = x1 + rnd(3400, 5600) ricks[#ricks + 1] = { x = x1 - 150, v = 0, ph = rnd() * 6 } end
+  if x1 > nextBeast and m > 100 and f ~= "chasm" then nextBeast = x1 + rnd(2600, 5200) * (m > STAGE[2] and .8 or 1) local n = rnd(1, m > STAGE[3] and 4 or 3) for j = 1, n do beasts[#beasts + 1] = { x = x1 - 40 - j * rnd(46, 70), v = 0, top = rnd(250, 330), ph = rnd() * 6, s = .85 + rnd() * .3, h = 0, z = rnd(-10, 14) } end end
+  if x1 > nextRick and f ~= "chasm" and f ~= "rocks" and (S.place - 1 + floor((x1 - 200) / 32 / PLACE_LEN)) % 5 + 1 == 4 then nextRick = x1 + rnd(2300, 4300) for j = 1, m > STAGE[1] and rnd() < .4 and 2 or 1 do ricks[#ricks + 1] = { x = x1 - 150 - (j - 1) * 420, v = 0, ph = rnd() * 6 } end end
   if x1 > nextBird then nextBird = x1 + rnd(1800, 4200) local n = rnd(3, 6) for j = 1, n do birds[#birds + 1] = { x = x1 - 30 - j * rnd(14, 30), z = rnd(0, 46), p = rnd() * 6 } end end
   while treeAt < x1 - 40 do
     treeAt = max(treeAt, x0) + rnd(70, 250) local ok = not chasmAt(treeAt) and not chasmAt(treeAt + 70) and not chasmAt(treeAt - 70)
@@ -179,7 +190,7 @@ local function grow(x)
   local cut = x - 1100
   if cut > tail * 16 + 400 then
     local to = (cut // 16) | 0 for i = tail, to - 1 do H[i] = nil end tail = to
-    trim(chasms, cut) trim(rocks, cut) trim(rails, cut) trim(stamps, cut) trim(kites, cut) trim(boxes, cut) trim(trees, cut) trim(beasts, cut) trim(ricks, cut) trim(birds, cut)
+    trim(chasms, cut) trim(rocks, cut) trim(rails, cut) trim(stamps, cut) trim(kites, cut) trim(boxes, cut) trim(trees, cut) trim(beasts, cut) trim(ricks, cut) trim(balls, cut) trim(birds, cut)
   end
 end
 
@@ -415,6 +426,7 @@ local function backdrop()
   if day < .64 and weather == "clear" and detail > 0 then for i = 0, 5 do local w = 30 - i * 4 + sin(clock * 3 + i * 2) * 8 rect(sunX - w, 338 + i * 7, w * 2, 2.5, 0xFFF3CF, .75) end end
   if shoot then local t = 1 - shoot[4] / .7 local x, y = shoot[1] - shoot[3] * t, shoot[2] + shoot[3] * .45 * t line(x, y, x + 46 * (1 - t) + 8, y - 21 * (1 - t) - 4, 2.5, 0xFFFFFF, 1 - t) end
   if bolt then for i = 1, #bolt - 3, 2 do line(bolt[i], bolt[i + 1], bolt[i + 2], bolt[i + 3], 3.5, 0xF4F6FF) end end
+  if farPlane and (weather == "clear" or wamt < .4) then local p = farPlane local x, y, d = p[1], p[2], p[3] > 0 and 1 or -1 for j = 0, 4 do line(x - d * (12 + j * 34), y, x - d * (46 + j * 34), y, 2.4 + j * .5, 0xFFFFFF, .6 - j * .12) end local c = mixc(0xF7F9FC, col.s1, .25) line(x - d * 11, y, x + d * 11, y, 4, c) line(x + d * 2, y, x - d * 6, y + (p[4] and 7 or 5), 2.6, c) line(x + d * 2, y, x - d * 5, y - 6, 2.2, c) line(x - d * 10, y, x - d * 14, y - 6, 2.4, c) if col.k > .3 and clock % 1 < .15 then circle(x, y, 2.4, 0xFF5A48) end end
   -- the sights go by in front of it. In a change of place they sink, and the next ones rise
   sightLow = min(480, 344 + lift + 50 * grow_ + (1 - sink) * 260)
   local c, d = mixc(col.mid, col.haze, .22), mixc(col.mid, col.far, .75) local list = SIGHTS[id] local per, sp = list.per or 1560, list.per and .2 or .11
@@ -580,11 +592,12 @@ local function newRider(x, y)
   return { x = x, y = y, v = 330, vx = 330, vy = 0, A = -.25, w = 0, z = 0, ph = 0, roll = 0, turn = 0, c = .4, cv = 0, grab = 0, rot = 0, flips = 0, t = 0, cloth = knots(x, y - 50, 8, 7.5) }
 end
 -- The rickshaw puller of Chittagong. mode: "ride" on the saddle, "run" after you, "tired" when he gives up
-function drawPuller(x, y, k, ph, mode, sl)
+function drawPuller(x, y, k, ph, mode, sl, face)              -- face: 1 looks to the right, -1 to the left
+  face = face or 1
   local skin, shirt, lungi, stripe_, red, cream, hair = tc(0x8A5637), tc(0xF1EBDC), tc(0x2C6E8F), tc(0x7FC2D6), tc(0xD8402F), tc(0xF7EFDC), tc(0x1B1718)
-  local c, s = cos(sl), sin(sl) local function at(u, v) return x + (u * c - v * s) * k, y - (u * s + v * c) * k end
+  local c, s = cos(sl), sin(sl) local function at(u, v) u = u * face return x + (u * c - v * s) * k, y - (u * s + v * c) * k end
   local function limb(a, b, d, e, t, q) local m, n = at(a, b) local o, p = at(d, e) line(m, n, o, p, t * k, q) end
-  local lean, hip, head = mode == "run" and 9 or mode == "tired" and 20 or 7, mode == "ride" and 36 or 33 + abs(sin(ph)) * (mode == "run" and 5 or 0), 0
+  local lean, hip, head = mode == "run" and 9 or mode == "tired" and 20 or mode == "beat" and 10 or 7, mode == "ride" and 36 or 33 + abs(sin(ph)) * (mode == "run" and 5 or 0), 0
   local hx = mode == "ride" and -2 or 0 local nx, ny = hx + lean, hip + (mode == "tired" and 15 or 25)
   for i = 0, 1 do local p = ph + i * pi                       -- legs
     if mode == "ride" then local a, b = 9 + cos(p) * 6, 9 + sin(p) * 6 limb(hx + 1, hip - 2, hx + 11, 24 + sin(p) * 5, 6.4, lungi) limb(hx + 11, 24 + sin(p) * 5, a, b, 4.2, skin) limb(a - 1, b - 1, a + 4, b - 1, 3, hair)
@@ -594,6 +607,8 @@ function drawPuller(x, y, k, ph, mode, sl)
   limb(hx, hip + 2, nx, ny, 13, shirt) limb(hx - 2, hip + 5, nx - 4, ny - 2, 3, mixc(shirt, 0, .13))
   if mode == "ride" then limb(nx + 1, ny - 4, 17, 40, 4.6, skin) limb(nx - 2, ny - 4, nx + 2, ny - 9, 7, shirt)
   elseif mode == "run" then local f = abs(sin(clock * 11)) * 9 limb(nx - 1, ny - 3, nx + 8, ny + 7, 5, skin) limb(nx + 8, ny + 7, nx + 12, ny + 18 + f, 4.6, skin) local a, b = at(nx + 12, ny + 20 + f) circle(a, b, 4 * k, skin) local w = sin(ph + pi) * 11 limb(nx - 3, ny - 4, nx - 8 + w * .6, ny - 14, 5, skin) limb(nx - 8 + w * .6, ny - 14, nx + 1 + w, ny - 18, 4.4, skin)
+  elseif mode == "beat" then                                   -- an arm goes up and down, with his sandal in it
+    local w = sin(ph * 2.4) local ax, ay = nx + 14 + w * 5, ny + 4 - w * 17 limb(nx - 1, ny - 3, nx + 7, ny + 3 - w * 6, 5, skin) limb(nx + 7, ny + 3 - w * 6, ax, ay, 4.6, skin) limb(ax - 2, ay + 4 - w * 3, ax + 11, ay + 7 - w * 9, 4.4, tc(0x6B3F22)) limb(ax + 1, ay + 6 - w * 4, ax + 6, ay + 7 - w * 6, 1.8, tc(0xE8B93A)) limb(nx - 3, ny - 4, nx + 6, ny - 13 + w * 3, 5, skin)
   else limb(nx, ny - 3, nx - 2, 22, 4.8, skin) limb(nx - 2, 22, 3, 17, 4.4, skin) end
   local gx, gy = nx - 5, ny - 1 for i = 0, 3 do local w = mode == "run" and sin(ph * 2 - i) * 3 or 0 limb(gx - i * 6, gy - (mode == "run" and i or i * 5) + w, gx - 6 - i * 6 * (mode == "run" and 1 or .2), gy - (mode == "run" and i + 1 or i * 5 + 5) + w, 5, i % 2 == 0 and red or cream) end      -- a checked towel, the gamcha
   limb(nx - 4, ny + 1, nx + 4, ny + 1, 5.4, red) local qx, qy = nx + 3, ny + 11 local a, b = at(qx - 1, qy + 1.6) circle(a, b, 8 * k, hair) a, b = at(qx + 1.4, qy - .6) circle(a, b, 7 * k, skin) limb(qx - 7, qy + 4, qx + 6, qy + 5, 4.2, red) limb(qx - 5, qy + 5.4, qx + 4, qy + 6, 1.3, cream)
@@ -615,13 +630,25 @@ function drawRick(b)
 end
 function drawChase()
   for i = 1, #wreck do local w = wreck[i] local x, y, k = pj(w.x, w.y, 0) if x > -60 and x < 860 then k = k * 1.32 if w.k == 1 then wheel(x, y, k, w.a) elseif w.k == 2 then rickHood(x, y, k, w.a) else line(x - cos(w.a) * 15 * k, y - sin(w.a) * 15 * k, x + cos(w.a) * 15 * k, y + sin(w.a) * 15 * k, 3 * k, tc(w.c)) end end end
-  local h = chase if not h then return end local x, y, k = pj(h.x, hs(h.x) - h.h, 0) if x < -80 or x > 880 then return end k = k * 1.3
-  if h.h < 60 then line(x - 16 * k, y + h.h * ZOOM, x + 16 * k, y + h.h * ZOOM, 5 * k, 0x1B2550, .22) end
-  local mode = h.t > 0 and "run" or "tired" local mx, my = drawPuller(x, y, k, h.ph, mode, -atan(slope(h.x)) * .5)
-  if mode == "run" then                                        -- the shout: rays that jump with the loudness of the voice
-    local q = voiceL if q > .08 then for i = -2, 2 do local a = i * .36 + .1 + sin(clock * 23 + i) * .06 local c, s = cos(a), sin(a) line(mx + c * 8 * k, my - s * 8 * k, mx + c * (12 + 24 * q) * k, my - s * (12 + 24 * q) * k, 2.6 * k, i % 2 == 0 and 0xFFD65A or 0xFF6B4A) end end
-    for i = 0, 2 do local t = (clock * 2.4 + i / 3) % 1 circle(mx - (17 + t * 13) * k, my - (17 + t * 15) * k, (2 + t * 4) * k, 0xFFFFFF, .5 - t * .5) end
-  else for i = 0, 1 do local t = (clock * 1.4 + i / 2) % 1 circle(mx + (4 + t * 12) * k, my - t * 6 * k, (2 + t * 3) * k, 0xFFFFFF, .5 - t * .5) end end
+  local caught = dead > 0 and R.why == "caught"
+  for n = 1, #chasers do local h = chasers[n] local x, y, k = pj(h.x, hs(h.x) - h.h, h.z) if x > -80 and x < 880 then k = k * 1.3
+    if h.h < 60 then line(x - 16 * k, y + h.h * ZOOM, x + 16 * k, y + h.h * ZOOM, 5 * k, 0x1B2550, .22) end
+    local mode = caught and h.t > 0 and (h.there and "beat" or "run") or h.t > 0 and "run" or "tired" local mx, my = drawPuller(x, y, k, h.ph, mode, -atan(slope(h.x)) * .5, caught and h.x > R.x and -1 or 1)
+    if mode == "run" and n <= 2 then                          -- the shout: rays that jump with the loudness of the voice
+      local q = voiceL if q > .08 and n == 1 then for i = -2, 2 do local a = i * .36 + .1 + sin(clock * 23 + i) * .06 local c, s = cos(a), sin(a) line(mx + c * 8 * k, my - s * 8 * k, mx + c * (12 + 24 * q) * k, my - s * (12 + 24 * q) * k, 2.6 * k, i % 2 == 0 and 0xFFD65A or 0xFF6B4A) end end
+      for i = 0, 2 do local t = (clock * 2.4 + i / 3) % 1 circle(mx - (17 + t * 13) * k, my - (17 + t * 15) * k, (2 + t * 4) * k, 0xFFFFFF, .5 - t * .5) end
+    elseif mode == "tired" then for i = 0, 1 do local t = (clock * 1.4 + i / 2) % 1 circle(mx + (4 + t * 12) * k, my - t * 6 * k, (2 + t * 3) * k, 0xFFFFFF, .5 - t * .5) end end end end
+end
+-- The brawl: a cloud of dust, with hands, feet and stars flying out of it, like in an old cartoon
+function drawBrawl()
+  if not (dead > .35 and R.why == "caught") then return end
+  local x, y, k = pj(R.x, hs(R.x) - 26, 0) local q = min(1, (dead - .35) * 4) * (dead > 3 and max(.35, 1 - (dead - 3) * 1.6) or 1)
+  for i = 0, 11 do local a = i * .55 + clock * 5 local d = (20 + i * 11 % 17) * k * q circle(x + cos(a) * d * 1.35, y + sin(a * 1.3) * d * .8, (15 + sin(clock * 13 + i) * 4) * k * q, i % 3 == 0 and tc(0xD9CDB8) or i % 3 == 1 and tc(0xEFE6D4) or tc(0xC4B69C)) end
+  if dead < 3.1 then
+    for i = 0, 3 do local t = (clock * 2.6 + i * .27) % 1 local a = i * 1.9 + floor(clock * 2.6 + i * .27) * 2.3 local d = (22 + sin(t * pi) * 34) * k local u, v = x + cos(a) * d, y - abs(sin(a)) * d * .9 - 4 * k
+      if i % 2 == 0 then line(x + cos(a) * 14 * k, y - abs(sin(a)) * 12 * k, u, v, 6.4 * k, tr(TEAL)) circle(u, v, 5.4 * k, tr(0x2B2622)) else line(x + cos(a) * 14 * k, y - abs(sin(a)) * 12 * k, u, v, 5.6 * k, tc(0x8A5637)) circle(u, v, 5.2 * k, tc(0x8A5637)) end end
+    for i = 0, 4 do local t = (clock * 1.9 + i / 5) % 1 local a = i * 1.37 + floor(clock * 1.9 + i / 5) * 1.1 local u, v, z = x + cos(a) * (26 + t * 46) * k, y - (12 + abs(sin(a)) * (20 + t * 50)) * k, (9 - t * 6) * k for j = 0, 2 do local b = clock * 5 + j * pi / 3 line(u - cos(b) * z, v - sin(b) * z, u + cos(b) * z, v + sin(b) * z, 3 * k, 0xFFD65A, 1 - t * .7) end end
+  else for i = 0, 2 do local a = clock * 4 + i * 2.1 local u, v = x + 20 * k + cos(a) * 17 * k, y - 8 * k + sin(a) * 5 * k for j = 0, 2 do local b = j * pi / 3 line(u - cos(b) * 5 * k, v - sin(b) * 5 * k, u + cos(b) * 5 * k, v + sin(b) * 5 * k, 2 * k, 0xFFD65A) end end end
 end
 -- Animals of every place. They run downhill too, and they get in the way
 local BEAST = {                                                -- body, belly, length, height, neck, horns, tail
@@ -666,6 +693,50 @@ function herd(g)                                               -- what the anima
   end
   for i = 1, #birds do local b = birds[i] if b.t then b.t = b.t + g elseif b.x - r.x < 260 then b.t = 0 if i % 3 == 0 then snd(1900, 2500, 60, .2, .06) end end end
 end
+function rolling(g)
+  local r = R for i = #balls, 1, -1 do local b = balls[i] local d = b.x - r.x
+    if d < 900 * pace then b.v = toward(b.v, chasmAt(b.x + 90) and 0 or 150 * pace, g * 1.4) b.x = b.x + b.v * g b.a = b.a + b.v * g / 21 if g > 0 and rnd() < g * 14 and d < 700 then puff(b.x - 14, hs(b.x), 0, b.v * .3, -rnd(20, 90), 2.4) end end
+    if dead == 0 and abs(d) < 25 * b.s and not r.rail and r.y > hs(b.x) - 34 * b.s then
+      if power[3] > 0 or safe > 0 or auto then table.remove(balls, i) count("r") for _ = 1, 16 do puff(b.x, r.y - 16, 0, r.v + rnd(-90, 220), -rnd(60, 320), 4 + rnd() * 4) end snd(150, 50, 220, .9, .36) else table.remove(balls, i) for _ = 1, 16 do puff(b.x, r.y - 16, 0, rnd(-60, 320), -rnd(60, 320), 4 + rnd() * 4) end crash("ball") break end
+    elseif d < -20 and not b.past then b.past = true if r.air then count("h") trick("Clean leap", 30) end end end
+end
+function drawBalls(id)
+  for i = 1, #balls do local b = balls[i] local x, y, k = pj(b.x, hs(b.x) - 21 * b.s, 0) if x > -50 and x < 850 then k = k * b.s
+    line(x - 20 * k, y + 21 * k, x + 20 * k, y + 21 * k, 5 * k, 0x1B2550, .22) local c, s = cos(b.a), sin(b.a)
+    if id == 4 then local w, h = tc(0x9A6238), tc(0x3A3F48) circle(x, y, 21 * k, w) ring(x, y, 21 * k, 3 * k, h) for j = -1, 1 do local o = j * 9 * k line(x - c * 16 * k - s * o, y - s * 16 * k + c * o, x + c * 16 * k - s * o, y + s * 16 * k + c * o, 1.8 * k, tc(0x6F4425)) end circle(x + c * 9 * k, y + s * 9 * k, 2.6 * k, h)      -- a barrel
+    else circle(x, y, 21 * k, tc(0xD5DEEC)) circle(x - 4 * k, y - 5 * k, 15.5 * k, tc(0xF7FAFF)) for j = 0, 2 do local a = b.a + j * 2.1 line(x + cos(a) * 5 * k, y + sin(a) * 5 * k, x + cos(a + .5) * 14 * k, y + sin(a + .5) * 14 * k, 2.6 * k, tc(0xAFC0D8)) end end end end
+end
+-- Aircraft. A jet or a mail plane meets you near the top of a big jump. Come close, and time slows down for the two of you
+function airTraffic(g, dt)
+  local r = R planeCd = planeCd - g
+  if farPlane then farPlane[1] = farPlane[1] + farPlane[3] * dt if farPlane[1] > 1200 or farPlane[1] < -400 then farPlane = nil end elseif rnd() < dt * .09 then local d = rnd() < .5 and 1 or -1 farPlane = { d > 0 and -60 or 860, rnd(34, 96), d * rnd(34, 62), rnd() < .5 } end
+  if r.air and r.leapt and not r.planned and dead == 0 and not r.fly then r.planned = true
+    if planeCd <= 0 and r.vy < -520 and (r.vy < -700 or rnd() < .45) then                  -- where will he be at the top? Fly there
+      local ta = -r.vy / GRAV * (power[2] > 0 and 1.6 or 1) local ax, ay = r.x + r.vx * ta, r.y + r.vy * ta * .5 local k = rnd(1, 3) local v = k == 1 and r.vx + 330 or k == 2 and r.vx + 620 or r.vx - 260
+      planes[#planes + 1] = { x = ax - v * ta, y = ay - (k == 1 and 118 or 96) - rnd(0, 26), v = v, k = k, t = 0, ta = ta } planeCd = 9 if k == 2 then snd(90, 700, 900, .75, .3) else snd(70, 130, 1300, .35, .24) end end
+  elseif not r.air then r.planned = false end
+  for i = #planes, 1, -1 do local p = planes[i] p.t = p.t + g p.x = p.x + p.v * g local d = p.x - r.x
+    if r.air and dead == 0 and not p.seen and abs(d) < 170 and abs(p.y - r.y + 40) < 175 then p.seen = true trick(p.k == 2 and "Jet fly-by!" or "Fly-by!", 150) count("P") snd(p.k == 2 and 1400 or 420, 90, 1100, .7, .3)
+      if S.cine == 1 and not auto then cine.p = p if not cine.on then cine.on, cine.t, cine.c = true, 0, nil end end end
+    if abs(d) > 1500 or p.t > p.ta + 5 then if cine.p == p then cine.p = nil end table.remove(planes, i) end end
+end
+function drawPlanes()
+  for i = 1, #planes do local p = planes[i] local x, y, k = pj(p.x, p.y, 26) if x > -520 and x < 1100 then
+    local w, g1, g2, red, blue, dark = tc(0xF7F9FC), tc(0xC9D3DF), tc(0x93A1B4), tc(0xD8402F), tc(0x2F5F96), tc(0x2A3444) local u = 1.05 * k local bob = sin(clock * 2 + i) * 2 * k y = y + bob
+    if p.k == 1 then                                          -- the mail plane, with the stripes of an envelope
+      for j = 1, 3 do line(x - 125 * u - j * 40, y + 4, x - 90 * u - j * 34, y + 4, 2, 0xFFFFFF, .5 - j * .13) end
+      tri(x - 100 * u, y - 6 * u, x - 122 * u, y - 48 * u, x - 72 * u, y - 8 * u, red) tri(x - 100 * u, y - 6 * u, x - 116 * u, y - 48 * u, x - 98 * u, y - 48 * u, blue) line(x - 96 * u, y - 1 * u, x + 82 * u, y, 25 * u, w) line(x + 78 * u, y + 1.5 * u, x + 96 * u, y + 3 * u, 20 * u, w) line(x - 116 * u, y - 4 * u, x - 90 * u, y - 2 * u, 14 * u, w) line(x - 92 * u, y + 8 * u, x + 88 * u, y + 9 * u, 6 * u, g1)
+      for j = 0, 7 do local a = x + (-86 + j * 21) * u line(a, y + 5 * u, a + 11 * u, y + 5 * u, 4 * u, j % 2 == 0 and red or blue) end for j = 0, 11 do circle(x + (-66 + j * 11.5) * u, y - 4.5 * u, 2.3 * u, dark) end line(x + 86 * u, y - 5 * u, x + 98 * u, y - 2 * u, 6 * u, dark)
+      line(x + 12 * u, y + 7 * u, x - 34 * u, y + 40 * u, 11 * u, g1) line(x + 10 * u, y + 5 * u, x - 30 * u, y + 34 * u, 5 * u, w) line(x - 2 * u, y + 25 * u, x + 22 * u, y + 25 * u, 12 * u, red) circle(x + 23 * u, y + 25 * u, 5.4 * u, dark) line(x - 116 * u, y - 1 * u, x - 132 * u, y + 7 * u, 5 * u, g1) if clock % 1 < .12 then glow(x - 34 * u, y + 40 * u, 0xFF4B3A, .9) end
+    elseif p.k == 2 then                                      -- the jet
+      for j = 0, 5 do line(x - (92 + j * 74) * u, y + 5 * u, x - (166 + j * 74) * u, y + 5 * u, (5 + j * 1.4) * u, 0xFFFFFF, .62 - j * .1) end glow(x - 82 * u, y + 3 * u, 0xFF9A3D, 1, true) tri(x - 74 * u, y - 4 * u, x - (112 + sin(clock * 60) * 9) * u, y + 3 * u, x - 74 * u, y + 10 * u, 0xFFD98A)
+      tri(x - 58 * u, y - 4 * u, x - 84 * u, y - 40 * u, x - 26 * u, y - 6 * u, g2) tri(x - 74 * u, y - 24 * u, x - 84 * u, y - 40 * u, x - 64 * u, y - 24 * u, red) tri(x - 78 * u, y - 7 * u, x + 92 * u, y + 5 * u, x - 78 * u, y + 13 * u, g1) line(x - 72 * u, y + 2 * u, x + 36 * u, y + 3 * u, 15 * u, g1) tri(x + 32 * u, y - 4 * u, x + 96 * u, y + 5 * u, x + 32 * u, y + 10 * u, g1) line(x + 12 * u, y - 6 * u, x + 38 * u, y - 3 * u, 9 * u, dark) line(x + 16 * u, y - 8 * u, x + 28 * u, y - 7 * u, 2 * u, 0xBFE4FF)
+      tri(x + 20 * u, y + 6 * u, x - 72 * u, y + 34 * u, x - 56 * u, y + 7 * u, g2) line(x - 8 * u, y + 13 * u, x - 34 * u, y + 21 * u, 3 * u, red) line(x - 20 * u, y + 4 * u, x + 20 * u, y + 4.5 * u, 3 * u, blue)
+    else                                                      -- an old biplane that pulls a banner
+      local q = sin(clock * 5) * 3 line(x - 46 * u, y + 1 * u, x - 84 * u, y + 4 * u, 1.4, dark) for j = 0, 5 do local a, b = x - (84 + j * 24) * u, sin(clock * 6 - j * .8) * 4 * u line(a, y + 4 * u + b, a - 24 * u, y + 4 * u + sin(clock * 6 - (j + 1) * .8) * 4 * u, 21 * u, j % 2 == 0 and PAPER or (j % 4 == 1 and red or blue)) end
+      line(x - 44 * u, y - 2 * u, x + 36 * u, y, 15 * u, red) line(x - 48 * u, y - 3 * u, x - 20 * u, y - 1 * u, 9 * u, red) tri(x - 42 * u, y - 4 * u, x - 56 * u, y - 26 * u, x - 30 * u, y - 6 * u, blue) line(x - 16 * u, y - 24 * u, x + 26 * u, y - 24 * u, 5 * u, w) line(x - 18 * u, y + 12 * u, x + 24 * u, y + 12 * u, 5 * u, w) for j = -1, 1, 2 do line(x + (4 + j * 14) * u, y - 24 * u, x + (3 + j * 14) * u, y + 12 * u, 1.8 * u, dark) end circle(x - 6 * u, y - 13 * u, 5.4 * u, tc(0xF2C9A8)) line(x - 10 * u, y - 16 * u, x - 2 * u, y - 17 * u, 5 * u, tc(0x6B4226)) circle(x + 40 * u, y, 6 * u, g2) line(x + 45 * u, y - (20 + q) * u, x + 45 * u, y + (20 + q) * u, 3 * u, dark, .45) ring(x + 8 * u, y + 24 * u, 6 * u, 2.6 * u, dark)
+    end end end
+end
 CHASE = 10                                                    -- seconds he runs after you
 function traffic(g, dt)
   local r = R
@@ -677,23 +748,34 @@ function traffic(g, dt)
       wreck = {} for j = 1, 9 do wreck[j] = { x = b.x + rnd(-26, 30), y = hs(b.x) - rnd(14, 54), vx = v * (.35 + rnd() * .6), vy = -rnd(160, 460), a = rnd() * 6, w = rnd(-11, 11), k = j < 4 and 1 or j == 4 and 2 or 3, c = ({ 0xD8402F, 0xF2C230, 0x2459A6, 0x1F9E6E, 0x2A2F38 })[j - 4] } end
       for j = 1, 18 do puff(b.x, r.y - 24, 0, v * .6 + rnd(-160, 240), -rnd(60, 380), 3 + rnd() * 3, ({ 0xD8402F, 0xF2C230, 0x3B6FB5, 0xE75C8D })[j % 4 + 1]) end
       if r.air then r.vx = r.vx * .86 r.vy = min(r.vy, -140) else r.v = r.v * .8 end
-      if not auto then if not chase or chase.t <= 0 then chase = { x = b.x - 40, h = 0, v = 0, t = CHASE, ph = 0, gap = 210 } voiceStart() end chase.t = CHASE say, sayT = "Run!", 1.5 count("R") end
+      if not auto then local on, back = chasing() if on == 0 then voiceStart() end local g0 = 205 if on > 0 then g0 = max(150, min(235, back + 42)) end if #chasers > 4 then table.remove(chasers, 1) end
+        chasers[#chasers + 1] = { x = b.x - 40, h = 0, v = 0, t = CHASE, ph = rnd() * 6, gap = g0, z = on % 3 * 7 - 5, sway = rnd() * 6 } say, sayT = on == 0 and "Run!" or on + 1 .. " after you!", 1.5 count("R") end
     end
   end
   for i = #wreck, 1, -1 do local w = wreck[i] w.vy = w.vy + GRAV * g w.x, w.y, w.a = w.x + w.vx * g, w.y + w.vy * g, w.a + w.w * g local h = hs(w.x) - (w.k == 1 and 14 or w.k == 2 and 10 or 3) if w.y > h and not chasmAt(w.x) then w.y = h w.vy = -abs(w.vy) * .42 w.vx = w.vx * .72 w.w = w.w * .75 end if w.x < r.x - 700 or w.y > hs(w.x) + 700 then table.remove(wreck, i) end end
-  local h = chase if not h then return end
-  if h.t > 0 then
-    -- he comes closer when you are slow, and falls back a little when you are fast
-    h.t = h.t - g local v = r.air and r.vx or r.v h.gap = max(26, min(255, h.gap + ((v - 455) * .32 - 5) * g)) local to = r.x - h.gap - sin(clock * 1.7) * 9 local want = v + (to - h.x) * 2.6 h.v = toward(h.v, max(60, min(980, want)), g * 7) h.x = h.x + h.v * g h.ph = h.ph + g * (9 + h.v / 70)
-    local c = chasmAt(h.x + 24) if c and not h.over then h.over, h.x0 = c, h.x end if h.over then local t = (h.x - h.x0) / (h.over.w + 50) h.h = 130 * sin(pi * min(1, max(0, t))) if t >= 1 then h.over, h.h = nil, 0 end else h.h = max(0, h.h - 400 * g) end
-    if g > 0 and rnd() < g * 16 and h.h < 2 then puff(h.x - 8, hs(h.x), 0, h.v * .4, -rnd(20, 90), 2.4) end
-    if h.gap < 44 and not r.air and dead == 0 and safe <= 0 then                      -- caught: he shakes coins out of you, and it is over
-      local lost = zen and 0 or min(12, T.c or 0) T.c = (T.c or 0) - lost for _ = 1, lost do puff(r.x, r.y - 34, 0, rnd(-120, 300), -rnd(140, 360), 4, 0xFFC933) end r.v = r.v * .7 safe = 1 shake = .4 h.t = 0 h.caught = true say, sayT = lost > 0 and "Caught! -" .. lost .. " coins" or "Caught!", 1.6 snd(330, 110, 260, .5, .32)
-    elseif h.t <= 0 and dead == 0 then trick("Escaped!", 80) snd(520, 1040, 220, 0, .24) if not r.air and not r.rail then coyote = .05 end end
-  else h.v = toward(h.v, 0, g * 3) h.x = h.x + h.v * g h.ph = h.ph + g * 2 h.h = max(0, h.h - 300 * g) if h.x < r.x - 760 then chase = nil end end
+  local caught = dead > 0 and r.why == "caught"
+  for n = #chasers, 1, -1 do local h = chasers[n]
+    if h.t > 0 then local v = r.air and r.vx or r.v
+      if caught then                                          -- they gather round him
+        local side = n % 2 == 0 and 1 or -1 local to = r.x + side * (34 + n // 2 * 26) h.v = (to - h.x) * 5 h.v = max(-420, min(520, h.v)) h.x = h.x + h.v * g h.there = abs(to - h.x) < 26 h.ph = h.ph + g * (h.there and 9 or 14) h.h = max(0, h.h - 500 * g)
+      else
+        -- they come closer all the time, faster when you are slow. Speed is the only way out
+        h.t = h.t - g h.gap = max(24, min(270, h.gap + ((v / pace - 455) * .3 - CATCH) * g)) local to = r.x - h.gap - sin(clock * 1.7 + (h.sway or 0)) * 9 local want = v + (to - h.x) * 2.6 h.v = toward(h.v, max(60, min(1200, want)), g * 7) h.x = h.x + h.v * g h.ph = h.ph + g * (9 + h.v / 70)
+        local c = chasmAt(h.x + 24) if c and not h.over then h.over, h.x0 = c, h.x end if h.over then local t = (h.x - h.x0) / (h.over.w + 50) h.h = 130 * sin(pi * min(1, max(0, t))) if t >= 1 then h.over, h.h = nil, 0 end else h.h = max(0, h.h - 400 * g) end
+        if g > 0 and rnd() < g * 12 and h.h < 2 then puff(h.x - 8, hs(h.x), 0, h.v * .4, -rnd(20, 90), 2.4) end
+        if h.gap < 46 and h.x > r.x - 80 and not r.air and not r.rail and dead == 0 and safe <= 0 then
+          if zen then h.t = 0 r.v = r.v * .8 safe = 1 else crash("caught") if dead == 0 then for _, q in ipairs(chasers) do q.gap = max(q.gap, 190) end end end
+        elseif h.t <= 0 and dead == 0 then trick("Escaped!", 80) snd(520, 1040, 220, 0, .24) if not r.air and not r.rail then coyote = .05 end end
+      end
+    else h.v = toward(h.v, 0, g * 3) h.x = h.x + h.v * g h.ph = h.ph + g * 2 h.h = max(0, h.h - 300 * g) if h.x < r.x - 760 then table.remove(chasers, n) end end
+  end
+  if caught and dead > .35 and dead < 3.1 then hit_ = (hit_ or 0) - dt if hit_ <= 0 then hit_ = .13 + rnd() * .12 shake = max(shake, .28) snd(rnd(110, 210), 60, 90, .75, .34) if rnd() < .4 then snd(rnd(700, 1300), 300, 70, .3, .16) end if (T.c or 0) > 0 and rnd() < .6 then T.c = T.c - 1 coinPop = 1 puff(r.x, r.y - 34, 0, rnd(-260, 260), -rnd(160, 380), 4, 0xFFC933) end end end
 end
+CATCH = 13                                                    -- how much closer they come every second when you ride at normal speed
+function chasing() local n, near, far, left = 0, 999, 0, 0 for _, h in ipairs(chasers) do if h.t > 0 then n = n + 1 near = min(near, h.gap) far = max(far, h.gap) left = max(left, h.t) end end return n, far, near, left end
 -- The voice. From hands OS 1.10 the board plays the recording itself, voice.mp3. An older board has only eight simple tones: for that one
 -- the recording was taken apart, 30 times a second, into its five strongest pitches and its breath, and is sung again. The same table moves his mouth
+VOICE_VOL = .15                                               -- how loud the recording is. 1 is as loud as it can be
 VOICE_LOOP = 7.2                                              -- seconds until it starts again: 36 steps of the chase beat, so it always falls on a beat
 function voiceOff() if RECORD and voiceOn then stopsound(RECORD) voiceOn = false end end
 voiceT, voiceL, voiceGo = -1, 0, 0
@@ -701,18 +783,18 @@ VOICE_N, VOICE_TOP = 211, 1
 function voiceStart() voiceOff() voiceT, voiceGo = 0, 0 beat, note = 0, -1 end
 function voice(dt)
   if voiceT < 0 then voiceL = toward(voiceL, 0, dt * 9) return end
-  if not chase or chase.t <= 0 or dead > 0 then voiceT = -1 voiceOff() return end
+  if chasing() == 0 or dead > 0 then voiceT = -1 voiceOff() return end
   if RECORD then
     voiceT = voiceT + dt if voiceT >= VOICE_LOOP then voiceT = voiceT - VOICE_LOOP voiceOn = false end
-    if not voiceOn then voiceOn = true if S.sound == 1 then playsound(RECORD, .62) end end
+    if not voiceOn then voiceOn = true if S.sound == 1 then playsound(RECORD, VOICE_VOL) end end
     local i, sum = floor(voiceT * 30), 0 if i < VOICE_N then for k = 1, 5 do local a = VOICE:byte(i * 11 + k * 2) a = ((a > 92 and a - 1 or a) - 35) / 90 sum = sum + a * a end end voiceL = toward(voiceL, min(1, sum * 1.15), min(1, dt * 22)) return
   end
   voiceT = voiceT + dt voiceGo = voiceGo - dt if voiceGo > dt * .5 then return end
   local hop = max(.0333, dt * floor(.0333 / dt + .5)) voiceGo = voiceGo + hop if voiceGo < 0 then voiceGo = hop end
   local i = floor(voiceT * 30) % (VOICE_N + 14) if i >= VOICE_N then voiceL = toward(voiceL, 0, .4) return end      -- it starts again after a short breath
   local p, sum = i * 11, 0 local ms = max(62, hop * 2100)
-  for k = 1, 5 do local f, a = VOICE:byte(p + k * 2 - 1, p + k * 2) f, a = (f > 92 and f - 1 or f) - 35, ((a > 92 and a - 1 or a) - 35) / 90 a = a * a sum = sum + a f = f * 40 if a > .002 then f = max(1, floor(f * hop + .5)) / hop snd_(f, f, ms, 0, a * .85) end end
-  local b = VOICE:byte(p + 11) b = ((b > 92 and b - 1 or b) - 35) / 90 if b > .03 then snd_(900, 900, ms, 1, b * .36) end
+  for k = 1, 5 do local f, a = VOICE:byte(p + k * 2 - 1, p + k * 2) f, a = (f > 92 and f - 1 or f) - 35, ((a > 92 and a - 1 or a) - 35) / 90 a = a * a sum = sum + a f = f * 40 if a > .002 then f = max(1, floor(f * hop + .5)) / hop snd_(f, f, ms, 0, a * .4) end end
+  local b = VOICE:byte(p + 11) b = ((b > 92 and b - 1 or b) - 35) / 90 if b > .03 then snd_(900, 900, ms, 1, b * .17) end
   voiceL = toward(voiceL, min(1, sum * 1.15), .55)
 end
 function drawBirds() for i = 1, #birds do local b = birds[i] local t = b.t or 0 if t < 3 then local x, y, k = pj(b.x + t * 240 + t * t * 40, hs(b.x) - 3 - t * (90 + i % 4 * 22) - t * t * 22, b.z) if x > -20 and x < 820 and y > -20 then local c = tc(0x2B303C) if t == 0 then line(x - 3 * k, y - 3 * k, x + 3 * k, y - 4 * k, 4 * k, c) circle(x + 5 * k, y - 7 * k, 2 * k, c) else local f = sin(clock * 21 + b.p) * 7 * k line(x, y, x - 7 * k, y - f, 2.2 * k, c) line(x, y, x + 7 * k, y - f, 2.2 * k, c) line(x - 3 * k, y + k, x + 4 * k, y, 3 * k, c) end end end end end
@@ -737,12 +819,12 @@ function bank()
 end
 function world(place)                                    -- a fresh mountain
   H, gi, gy, gs = {}, -90, 0, .25 for i = -90, -90 do H[i] = 0 end
-  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chase = {}, 3000, {}, nil
+  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chasers, balls, planes, planeCd, stage, pace, SP = {}, 3000, {}, {}, {}, {}, 5, 0, 1, 1 auto_, zen_ = auto, zen
   last, treeAt, tail, nextBox, nextKite = "", -1400, -90, 3600, 2600
   seg(2000, .27) grow(0) startX = 0 R = newRider(0, hs(0)) R.v = 330
   T, combo, score, flow, boost, power, bits, trail, bn = {}, { n = 0, p = 0 }, 0, 0, 0, { 0, 0, 0 }, {}, {}, 0
   dead, over, wing, safe, hold, buffer, sayT, lastPlace = 0, nil, 0, 0, false, 0, 0, 0
-  cine.on, cine.w, cine.t = false, 0, 0 pa, pb, pmix = place, place, 0 shown = place sign = 3.5 spare = S.gear[5]
+  cine.on, cine.w, cine.t, cine.p = false, 0, 0, nil pa, pb, pmix = place, place, 0 shown = place sign = 3.5 spare = S.gear[5]
   cam.x, cam.y = 0, R.y - 20 weather, wleft, wamt = "clear", rnd(14, 24), 0 bow = 0 light() skyAt = 0
 end
 function begin(z) zen = z auto = false toast = {} day = ({ .06, .14, .3, .46, .52 })[rnd(5)] world(S.place) st = "run" snd(330, 660, 260, 0, .25) end
@@ -756,6 +838,7 @@ function crash(why)
   local r = R if dead > 0 or safe > 0 then return end
   if spare > 0 and not auto and not zen and why ~= "fell" then spare = spare - 1 safe = 1.6 tell("Spare board used") r.A = -atan(slope(r.x)) r.w = 0 combo.n, combo.p = 0, 0 snd(300, 500, 200, .4, .3) return end
   dead = .01 r.why = why combo.n, combo.p = 0, 0 cine.on = false wing = 0 r.fly = false r.rail = nil hold = false shake = .5
+  if why == "caught" then r.v = min(r.v, 300) r.air = false r.tum, r.lie = 0, true r.bx = nil hit_ = 0 voiceOff() snd(420, 140, 320, .4, .3) return end
   if why ~= "fell" then r.vx = max(r.vx * .8, r.v * .7, 200) r.air = true r.vy = -330 r.tum = 0 r.bx, r.by, r.bvx, r.bvy, r.ba = r.x, r.y - 8, r.vx * 1.25, -430, r.A
     for _ = 1, 26 do puff(r.x, r.y - 6, r.z + rnd(-14, 14), rnd(-120, 320), -rnd(40, 340), 3 + rnd() * 5) end snd(190, 50, 340, .8, .45) else snd(700, 90, 900, .1, .3) end
 end
@@ -766,18 +849,20 @@ function landed(sl)
   local c, s = cos(-a), sin(-a) r.v = max(220, r.vx * c + r.vy * s) r.air, r.leapt = false, false r.w = 0 r.A = a + wrap(r.A - a) * .4 r.cv = r.cv + min(11, impact * .017)
   -- touching down clean after a big jump gives a boost. More time in the air and more backflips make it stronger
   if off < STRICT * .62 and (long > BIG or flips > 0 or r.over) and not r.offRail then
-    local p = 1 + max(0, long - BIG) * .9 + flips * .45 boost = min(3, max(boost, p)) r.v = r.v + min(230, 90 + p * 45) burst_ = 1 shake = .3 say, sayT = p > 1.7 and "Mega boost!" or "Boost!", 1.3
+    local p = 1 + max(0, long - BIG) * .9 + flips * .45 boost = min(3, max(boost, p)) r.v = r.v + min(230, 90 + p * 45) burst_ = 1 say, sayT = p > 1.7 and "Mega boost!" or "Boost!", 1.3
     snd(180, 1100, 420, .3, .38) snd(90, 60, 260, .8, .3)
     for i = 1, 22 do puff(r.x + rnd(-14, 14), r.y, r.z + rnd(-16, 16), (i % 2 == 0 and 1 or -1) * rnd(80, 420) + r.v * .5, -rnd(40, 260), 3 + rnd() * 4, i % 3 == 0 and 0xFFE08A or nil) end
   elseif off > STRICT * .75 and not easy then r.v = r.v * .78 say, sayT = "Shaky landing", 1 end
   if flips > 0 then if off < .3 then best("p", (T.p or 0) + 1) combo.p = combo.p + 15 tell("Perfect landing") end count("f", flips) best("F", flips) if r.offRail then count("j") end if r.over then count("X") end end
   if r.over then count("x") r.over = false end
-  r.flips, r.t = 0, 0 if impact > 420 then shake = .22 end
+  if long > BIG * .85 or impact > 420 then shake = max(shake, min(1, .42 + max(0, long - BIG) * .3 + impact / 2600)) snd(70, 38, 300, .5, .34) for i = 1, 8 do puff(r.x + rnd(-40, 60), r.y, r.z + rnd(-20, 40), (i % 2 * 2 - 1) * rnd(120, 360) + r.v * .5, -rnd(30, 150), 3 + rnd() * 4) end end
+  r.flips, r.t = 0, 0
   for _ = 1, min(16, 3 + floor(impact / 40)) do puff(r.x + rnd(-10, 14), r.y, r.z + rnd(-12, 12), r.v * .6 + rnd(-90, 120), -rnd(20, 60 + floor(impact * .3)), 2 + rnd() * 3.8) end
   snd(150, 80, 110, .7, min(.35, .08 + impact / 1600)) coyote = .09
 end
 function step(dt)                                        -- physics, 100 or more times a second
   local r, L = R, RIDERS[1] local rush = power[3] > 0
+  if dead > 0 and r.why == "caught" then r.v = toward(r.v, 0, dt * 4.5) r.x = r.x + r.v * dt r.y = hs(r.x) r.A = -atan(slope(r.x)) return end
   if r.air then
     r.t = (r.t or 0) + dt local g = GRAV * (L.soft or 1) if power[2] > 0 then g = g * .6 end
     if r.fly then
@@ -807,8 +892,8 @@ function step(dt)                                        -- physics, 100 or more
   else
     local sl if r.rail then local q = r.rail sl = (q.y1 - q.y0) / (q.x1 - q.x0) + q.sag * 4 * (1 - 2 * (r.x - q.x0) / (q.x1 - q.x0)) / (q.x1 - q.x0) else sl = slope(r.x) end
     local th = atan(sl) local c, s = cos(th), sin(th)
-    local a = GRAV * s - (r.rail and .008 or FRICTION) * GRAV * c - DRAG / (L.speed * L.speed) * r.v * r.v
-    if boost > 0 then a = a + 330 end if rush then a = a + 230 end if r.rail then a = a + 70 * (L.rail or 1) end if r.v < 330 then a = a + 300 end for i = 1, #chasms do local q = chasms[i].x0 - r.x if q > 0 and q < 620 and r.v < 470 then a = a + 620 end end      -- the run-up to a chasm always gives enough speed to clear it
+    local a = GRAV * s - (r.rail and .008 or FRICTION) * GRAV * c - DRAG / (L.speed * L.speed * pace * pace) * r.v * r.v
+    if boost > 0 then a = a + 330 end if rush then a = a + 230 end if r.rail then a = a + 70 * (L.rail or 1) end if r.v < 330 * pace then a = a + 300 * pace end for i = 1, #chasms do local q = chasms[i].x0 - r.x if q > 0 and q < 640 * pace and r.v < 475 * pace then a = a + 660 * pace end end      -- the run-up to a chasm always gives enough speed to clear it
     r.v = r.v + a * dt local d = r.v * dt r.x = r.x + d * c local want = -th
     if r.rail then
       local q = r.rail count("g", d / 32) combo.p = combo.p + d / 32 * 1.5 if rnd() < dt * 30 then puff(r.x - 6, r.y, 0, r.v * .5 + rnd(-40, 40), -rnd(20, 110), 1.6, 0xFFD36B) end
@@ -853,9 +938,10 @@ function play(dt)
   -- the close-up: time slows down, the camera goes in on the rider, then everything goes back
   local slow = 1
   if cine.on then
-    cine.t = cine.t + dt local c = cine.c if not r.air or r.fly or dead > 0 or r.x > c.x0 + c.w * .56 or cine.t > 2.6 or r.vy > 260 then cine.on = false end
+    cine.t = cine.t + dt local c, p = cine.c, cine.p if p and abs(p.x - r.x) > 330 then p, cine.p = nil, nil end
+    if not r.air or r.fly or dead > 0 or cine.t > 3 or r.vy > 330 or (not p and (not c or r.x > c.x0 + c.w * .56 or r.vy > 260 or cine.t > 2.6)) then cine.on = false end
   elseif S.cine == 1 and r.air and r.leapt and dead == 0 and not r.fly and r.vy < 60 then
-    for i = 1, #chasms do local c = chasms[i] if not c.seen and r.x > c.x0 - 30 and r.x < c.x0 + c.w * .4 then c.seen = true cine.on, cine.t, cine.c, cine.gap = true, 0, c, c.w / 32 snd(420, 120, 700, .1, .22) end end
+    for i = 1, #chasms do local c = chasms[i] if not c.seen and r.x > c.x0 - 30 and r.x < c.x0 + c.w * .4 then c.seen = true cine.on, cine.t, cine.c, cine.gap, cine.p = true, 0, c, c.w / 32, nil snd(420, 120, 700, .1, .22) end end
   end
   cine.w = cine.on and min(1, cine.w + dt * 2.8) or max(0, cine.w - dt * 2.8) slow = 1 + (SLOW - 1) * ease(cine.w)
   if auto then pilot() end
@@ -864,7 +950,9 @@ function play(dt)
   for i = 1, 3 do power[i] = max(0, power[i] - g) end
   if g > 0 then local n = max(1, math.ceil(g * 90)) for _ = 1, n do step(g / n) end end
   for i = 1, #chasms do local c = chasms[i] if r.air and r.x > c.x0 and r.x < c.x1 then r.over = true end end
-  grow(r.x) cloth(r, g) herd(g) traffic(g, dt) shake = max(0, shake - dt) coinPop = max(0, coinPop - dt * 4) burst_ = max(0, burst_ - dt * 2.2)
+  grow(r.x) cloth(r, g) herd(g) traffic(g, dt) rolling(g) airTraffic(g, dt) shake = max(0, shake - dt * (.5 + shake * 1.6))
+  if not auto and not zen then local m = metres() pace = paceAt(m) if dead == 0 and STAGE[stage + 1] and m >= STAGE[stage + 1] then stage = stage + 1 say, sayT = "Stage " .. stage + 1 .. ": faster!", 1.8 snd(392, 784, 260, 0, .24) snd(587, 1174, 380, 0, .18) end else pace = 1 end
+  coinPop = max(0, coinPop - dt * 4) burst_ = max(0, burst_ - dt * 2.2)
   -- how the body moves: knees are springs, turns lean into the slope
   local want = r.air and (r.grab > .3 and .95 or .3) or (r.rail and .45 or .35 + min(.35, r.v / 2400)) local f = (want - r.c) * 150 - r.cv * 17 r.cv = r.cv + f * min(.03, g) r.c = max(0, min(1.05, r.c + r.cv * g))
   r.grab = toward(r.grab, r.air and abs(r.w) > 2.4 and dead == 0 and 1 or 0, g * 9)
@@ -891,7 +979,7 @@ function play(dt)
     dead = dead + dt
     if auto then if dead > 1.2 then world(S.place) end
     elseif zen then if dead > 1.1 then local x = r.x + 60 for j = 1, #chasms do local c = chasms[j] if x > c.x0 - 400 and x < c.x1 + 60 then x = c.x1 + 60 end end grow(x) local n = newRider(x, hs(x)) n.v = 330 n.vx = 330 R = n dead = 0 safe = 2 end
-    elseif dead > 1.7 then finishRun() end
+    elseif dead > (r.why == "caught" and 3.9 or 1.7) then finishRun() end
   end
   sky(dt * (.25 + .75 * slow)) sign = max(0, sign - dt) sayT = max(0, sayT - dt)
 end
@@ -901,8 +989,8 @@ local beat, note = 0, 0
 DRIVE = { 0, 0, 12, 0, 3, 0, 12, 10, 0, 0, 12, 0, 5, 3, 0, -2 }
 function music(dt)
   voice(dt)
-  if chase and chase.t > 0 then                                -- the chase: a running bass and a drum, counted from the moment the voice begins
-    beat = beat - dt if beat > 0 then return end beat = max(0, beat + .2) note = note + 1 local n = note % 16 local f = PLACES[pa].root / 2 * 2 ^ (DRIVE[n + 1] / 12) local d = 1 - .45 * voiceL
+  if chasing() > 0 and dead == 0 then                          -- the chase: a running bass and a drum, counted from the moment the voice begins
+    beat = beat - dt if beat > 0 then return end beat = max(0, beat + .2) note = note + 1 local n = note % 16 local f = PLACES[pa].root / 2 * 2 ^ (DRIVE[n + 1] / 12) local d = 1.6 - .15 * voiceL
     snd_(f, f, 330, 0, .12 * d) if n % 4 == 0 then snd_(150, 45, 170, .25, .28 * d) elseif n % 4 == 2 then snd_(300, 190, 120, .7, .2 * d) elseif n % 8 == 7 then snd_(420, 260, 90, .5, .13 * d) end return
   end
   beat = beat - dt if beat > 0 then return end
@@ -948,7 +1036,8 @@ function scene(dt)
   for i = 1, #stamps do local s = stamps[i] if s[1] > a and s[1] < b then local x, y, k = pj(s[1], s[2] + sin(clock * 3 + s[1] * .02) * 2, 0) if x > -20 and x < 820 and y > -20 and y < 490 then coinAt(x, y, k, (s[1] // 34) | 0) end end end
   for i = 1, #kites do local q = kites[i] local x, y, k = pj(q.x, q.y + sin(clock * 2 + q.p) * 5, 0) if x > -60 and x < 850 then local c = tc(q.c) tri(x - 13 * k, y, x, y - 18 * k, x + 13 * k, y, c) tri(x - 13 * k, y, x, y + 22 * k, x + 13 * k, y, mixc(c, 0xFFFFFF, .25)) local u, v = x, y + 22 * k for j = 1, 4 do local m, n = x - j * 7 * k, y + (22 + j * 5 + sin(clock * 6 + j) * 3) * k line(u, v, m, n, 1.8 * k, c) u, v = m, n end end end
   for i = 1, #boxes do local q = boxes[i] local x, y, k = pj(q.x, q.y + sin(clock * 2) * 4, 0) if x > -60 and x < 850 then local c = GEAR[q.k + 1].c circle(x, y - 24 * k, 17 * k, c) circle(x - 5 * k, y - 29 * k, 6 * k, 0xFFFFFF, .3) for s = -1, 1, 2 do line(x + s * 11 * k, y - 12 * k, x + s * 6 * k, y + 4 * k, 1.4 * k, PAPER) end rrect(x - 9 * k, y + 3 * k, 18 * k, 14 * k, 2 * k, 0xC89A62) rect(x - 1.5 * k, y + 3 * k, 3 * k, 14 * k, c) end end
-  cliffs() local id = pmix < .5 and pa or pb for i = 1, #beasts do drawBeast(beasts[i], id) end for i = 1, #ricks do drawRick(ricks[i]) end drawChase() drawBirds()
+  cliffs() local id = pmix < .5 and pa or pb for i = 1, #beasts do drawBeast(beasts[i], id) end drawBalls(id) for i = 1, #ricks do drawRick(ricks[i]) end drawChase() drawBirds()
+  drawPlanes()
   -- a soft shadow, the rider, and flying snow
   if not (r.why == "fell" and dead > .9) then
     if not chasmAt(r.x) then local x, y, k = pj(r.x, hs(r.x), r.z) local h = max(0, hs(r.x) - r.y) local s = max(.2, 1 - h / 260) local sl = slope(r.x) line(x - 20 * k * s, y - 20 * k * s * sl, x + 20 * k * s, y + 20 * k * s * sl, 6 * k * s, 0x1B2550, .24 * s) end
@@ -958,20 +1047,23 @@ function scene(dt)
       for i = 1, 8 do local h = (i * 97 + clock * 1700) % 860 line(820 - h, 60 + i * 47 % 330, 820 - h - 90 * p, 60 + i * 47 % 330 - 14, 2, 0xFFFFFF, .4 * p) end
     end
     if burst_ > 0 then local x, y, k = pj(r.x - (1 - burst_) * 120, hs(r.x - (1 - burst_) * 120), 0) ring(x, y - 6, (20 + (1 - burst_) * 95) * k, 7 * burst_ * k, 0xFFF3C4, burst_ * .8) end
-    if power[2] > 0 or power[1] > 0 then local x, y, k = pj(r.x, r.y - 26, 0) ring(x, y - 12, 62 * k, 2.4 * k, power[1] > 0 and 0x7FB6EE or 0xC9AEEB, .7) end
+    if (power[2] > 0 or power[1] > 0) and ZOOM < 1.1 then local x, y, k = pj(r.x, r.y - 26, 0) ring(x, y - 12, 62 * k, 2.4 * k, power[1] > 0 and 0x7FB6EE or 0xC9AEEB, .7) end
     if ZOOM > .87 and dead == 0 and not r.fly then drawClose(r) else drawRider(r) end
   end
+  drawBrawl()
   for i = 1, bn do local q = bits[i] local x, y, k = pj(q[1], q[2], q[3]) if x > -10 and x < 810 and y < 480 then circle(x, y, q[7] * k * (.4 + q[6] * .6), q[8] and q[8] or col.top, q[6]) end end
   weatherOver(dt)
 end
 function follow(dt)                                            -- where the camera wants to be
   local r, w = R, ease(cine.w)
   local h = max(-40, hs(r.x) - r.y) local lookY = r.y - 34 + min(96, h * .32) if r.why == "fell" and dead > 0 then lookY = cam.y end
-  cam.y = toward(cam.y, lookY, dt * (r.air and 9 or 16)) cam.ox = toward(cam.ox, st == "menu" and 400 or 250 + min(90, boost * 55), dt * 2.6)
+  cam.y = toward(cam.y, lookY, dt * (r.air and 9 or 16)) cam.ox = toward(cam.ox, st == "menu" and 400 or 250 - (pace - 1) * 170 + min(70, boost * 45), dt * 2.6)
   -- slow motion: the same view goes in on the rider and a little round him, then back out
   cam.yaw, cam.pitch = w * .34, .24 - w * .06 if w < .001 then cam.yaw = 0 end
-  local jx, jy = 0, 0 if shake > 0 then jx, jy = sin(clock * 71) * shake * 16, cos(clock * 83) * shake * 14 end
-  aim(r.x, cam.y + (r.y - 36 - cam.y) * w, .85 * (CLOSE / .85) ^ w, cam.yaw, cam.pitch, cam.ox + (360 - cam.ox) * w + jx, 300 + (190 - 300) * w + jy)
+  local jx, jy = 0, 0 if shake > 0 then jx, jy = (sin(clock * 71) + sin(clock * 113) * .5) * shake * 13, (cos(clock * 83) + cos(clock * 47) * .7) * shake * 15 end
+  -- with an aircraft near, both are in the picture
+  local p, ox_, oy_ = cine.p, 0, 0 if p and w > 0 then ox_, oy_ = max(-90, min(90, (p.x - r.x) * .45)), max(-62, min(0, (p.y - r.y + 36) * .5)) end cam.px, cam.py = toward(cam.px or 0, ox_, dt * 4), toward(cam.py or 0, oy_, dt * 4)
+  aim(r.x + cam.px * w, cam.y + (r.y - 36 + cam.py - cam.y) * w, .85 * (CLOSE / .85) ^ w, cam.yaw, cam.pitch, cam.ox + (360 - cam.ox) * w + jx, 300 + (190 - 300) * w + jy - (cam.py < 0 and cam.py * 1.15 * w or 0))
 end
 
 -- 14. SCREENS -------------------------------------------------------
@@ -1034,16 +1126,18 @@ function hud(dt)
   -- tricks slam in letter by letter, with a line that shoots out under them
   if sayT > 0 and not zen then
     if say ~= sayWas then sayWas, sayAt = say, clock end local t = clock - sayAt local gold = say:find("oost") or say:find("Perfect") or say:find("flip") local bad = say:find("Bump") or say:find("Shaky") or say:find("Run!") or say:find("Caught")
-    local w = kinetic(say, 400, 74, 40, bad and 0xFF9C8A or gold and 0xFFD65A or 0xFFFFFF, t, sayT, "slam") local e = ease(t * 3.2) * min(1, sayT * 4) line(400 - w * .56 * e, 126, 400 + w * .56 * e, 126, 3, gold and RED or 0xFFFFFF, min(1, sayT * 4))
-    if combo.n > 1 then local q = min(1, sayT * 3) rrect(400 - 62, 135, 124, 28, 14, RED, q) mid(floor(combo.p) .. "  x" .. combo.n, 400, 149, 20, 0xFFFFFF, q) end
+    local sy = cine.p and cine.w > .2 and 338 or 0 local w = kinetic(say, 400, 74 + sy, 40, bad and 0xFF9C8A or gold and 0xFFD65A or 0xFFFFFF, t, sayT, "slam") local e = ease(t * 3.2) * min(1, sayT * 4) line(400 - w * .56 * e, 126 + sy, 400 + w * .56 * e, 126 + sy, 3, gold and RED or 0xFFFFFF, min(1, sayT * 4))
+    if combo.n > 1 then local q = min(1, sayT * 3) rrect(400 - 62, 135 + sy, 124, 28, 14, RED, q) mid(floor(combo.p) .. "  x" .. combo.n, 400, 149 + sy, 20, 0xFFFFFF, q) end
   else sayWas = "" end
   -- a new place: its name drops in, a postmark lands beside it
   if sign > 0 and cine.w < .1 then local t, p = 3.5 - sign, PLACES[shown] local a = min(1, sign * 2.5) local w = kinetic(p.name, 40, 360, 60, 0xFFFFFF, t, sign, "drop", "left") local e = ease(t * 1.6) * a stripe(42, 428, max(30, w * e), 5, true) if t > .35 then kinetic(p.sub, 42, 438, 20, 0xFFFFFF, t - .35, sign, "rise", "left") end
     if t > .5 then local q = spring((t - .5) * 4) local z = 34 + (1 - min(1, q)) * 40 ring(w + 92, 392, z, 3, 0xFFFFFF, a * .9) ring(w + 92, 392, z * .74, 1.6, 0xFFFFFF, a * .9) mid(floor(metres()), w + 92, 392, 20, 0xFFFFFF, a) for i = -1, 1 do line(w + 92 + z, 392 + i * 9, w + 122 + z, 390 + i * 9, 2, 0xFFFFFF, a * .8) end end
   end
-  if toast[1] then local t = toast[1] t.t = t.t - dt local e = spring(min(1, (2.6 - t.t) * 2.6)) * ease(t.t * 4) local n = textw(t.s, 20) + 70 local y = -50 + e * (chase and chase.t > 0 and 218 or 64) rrect(403 - n / 2, y + 4, n, 42, 21, 0x0E1730, .3) rrect(400 - n / 2, y, n, 42, 21, PAPER) local q = spring((2.2 - t.t) * 4) circle(400 - n / 2 + 22, y + 21, 12 * max(.1, q), 0x2FA866) if q > .6 then mark(400 - n / 2 + 21, y + 21, 0xFFFFFF) end text(t.s, 400 - n / 2 + 46, y + 10, 20, NAVY) if t.t <= 0 then table.remove(toast, 1) end end
-  if chase and chase.t > 0 and dead == 0 then                 -- how long he still runs, and how close he is
-    local f = chase.t / CHASE local near = 1 - min(1, (chase.gap - 26) / 200) local w = 250 local x = 270 + (near > .7 and sin(clock * 40) * 2 or 0) rrect(x, 18, w, 34, 17, 0x1B2540) rrect(x + 38, 29, w - 52, 12, 6, 0x3A4766) rrect(x + 38, 29, max(12, (w - 52) * f), 12, 6, near > .7 and (clock % .24 < .12 and 0xFFFFFF or RED) or 0xFFB23E) circle(x + 20, 35, 13, 0xE9EEF5) wheel(x + 20, 35, 1.05, clock * 9)
+  if toast[1] then local t = toast[1] t.t = t.t - dt local e = spring(min(1, (2.6 - t.t) * 2.6)) * ease(t.t * 4) local n = textw(t.s, 20) + 70 local y = -50 + e * (chasing() > 0 and 218 or 64) rrect(403 - n / 2, y + 4, n, 42, 21, 0x0E1730, .3) rrect(400 - n / 2, y, n, 42, 21, PAPER) local q = spring((2.2 - t.t) * 4) circle(400 - n / 2 + 22, y + 21, 12 * max(.1, q), 0x2FA866) if q > .6 then mark(400 - n / 2 + 21, y + 21, 0xFFFFFF) end text(t.s, 400 - n / 2 + 46, y + 10, 20, NAVY) if t.t <= 0 then table.remove(toast, 1) end end
+  local cn, _, cgap, cleft = chasing()
+  if cn > 0 and dead == 0 then                                -- how long they still run, how close they are, and how many
+    local f = cleft / CHASE local near = 1 - min(1, (cgap - 26) / 200) local w = 250 local x = 270 + (near > .6 and sin(clock * 40) * 2.5 or 0) rrect(x, 18, w, 34, 17, 0x1B2540) rrect(x + 38, 29, w - 52, 12, 6, 0x3A4766) rrect(x + 38, 29, max(12, (w - 52) * f), 12, 6, near > .6 and (clock % .24 < .12 and 0xFFFFFF or RED) or 0xFFB23E) circle(x + 20, 35, 13, 0xE9EEF5) wheel(x + 20, 35, 1.05, clock * 9)
+    if cn > 1 then rrect(x + w + 6, 20, 40, 30, 15, RED) mid("x" .. cn, x + w + 26, 35, 20, 0xFFFFFF) end if near > .72 then mid("Faster!", 395, 64, 17, 0xFFFFFF) end
   end
   pauseMark(730, 14)
   if zen then return end
@@ -1088,7 +1182,7 @@ function SCREENS.photo(dt)
 end
 function SCREENS.over(dt)
   over.t = over.t + dt still(.5) local e = ease(over.t * 2.2) local y = 34 + (1 - e) * 60 local p = PLACES[over.place]
-  rrect(60, y, 680, 412, 18, PAPER) stripe(80, y, 640, 6, true) kinetic("Game over", 96, y + 20, 48, RED, over.t - .1, nil, "drop", "left") text((({ rock = "You hit an obstacle in ", fell = "You fell into a chasm in ", slip = "You landed badly in ", head = "You landed on your head in ", animal = "The animals knocked you over in " })[over.why] or "Greetings from ") .. p.name:gsub("^The", "the"), 96, y + 76, 20, NAVY) rect(96, y + 120, 608, 2, 0xE3D8C4)
+  rrect(60, y, 680, 412, 18, PAPER) stripe(80, y, 640, 6, true) kinetic("Game over", 96, y + 20, 48, RED, over.t - .1, nil, "drop", "left") text((({ rock = "You hit an obstacle in ", fell = "You fell into a chasm in ", ball = "Something rolled over you in ", caught = "The rickshaw pullers got you in ", slip = "You landed badly in ", head = "You landed on your head in ", animal = "The animals knocked you over in " })[over.why] or "Greetings from ") .. p.name:gsub("^The", "the"), 96, y + 76, 20, NAVY) rect(96, y + 120, 608, 2, 0xE3D8C4)
   local q = floor(over.m * ease(over.t * .9)) local z = over.t < .5 and 0 or spring((over.t - .5) * 3.4) if z > 0 then ring(628, y + 62, 48 + (1 - min(1, z)) * 60, 3, RED, .8 * min(1, z)) ring(628, y + 62, 41 + (1 - min(1, z)) * 60, 1.5, RED, .8 * min(1, z)) end if newBest and over.t < 5 then for i = 1, 22 do local a = i * 71 % 640 + 80 + sin(clock * 2 + i) * 9 rect(a, (over.t * (90 + i * 13 % 80) + i * 37) % 500 - 20, 7, 7 * abs(cos(clock * 4 + i)) + 2, BOW[i % 5 + 1]) end end mid(q, 628, y + 54, 28, RED) mid("metres", 628, y + 77, 15, RED)
   text(newBest and "New best ride!" or "Best " .. S.best .. " m", 96, y + 130, 20, newBest and RED or GREY) text("Score " .. floor(over.score * ease(over.t * .8)), 330, y + 130, 20, NAVY) coinAt(546, y + 142, 1, 0) text("+" .. floor(over.stamps * ease(over.t * .8)), 562, y + 130, 20, NAVY)
   if #over.goals > 0 then goalRows(96, y + 172, 608, over.goals) end
@@ -1129,7 +1223,7 @@ function SCREENS.options()
   text("Graphics", 450, 115, 20, NAVY) if tab(600, 108, 140, 38, ({ "Auto", "Rich", "Smooth" })[S.gfx], AIR, 0xFFFFFF, 17, nil, .1) then S.gfx = S.gfx % 3 + 1 detail = S.gfx == 3 and 0 or 2 keep() end text("Auto lowers detail to stay smooth", 450, 150, 15, GREY)
   text("Zen ride", 450, 190, 20, NAVY) text("No game over", 450, 214, 15, GREY) if tab(600, 188, 140, 42, "Start", AIR, 0xFFFFFF, 20, nil, .15) then begin(true) return end
   rect(60, 262, 680, 2, 0xE3D8C4)
-  for i, s in ipairs { "Tap to jump. Hold in the air to turn a backflip, let go to land on the board.", "A clean landing after a big jump gives a boost. A crooked one is game over.", "Red lights mean a chasm: jump at the edge.", "Animals slow you down and shake out coins. Two bumps in a row knock you over.", "With a wingsuit and full Flow, tap in the air to glide." } do text(s, 60, 248 + i * 34, 17, i == 2 and RED or GREY) end
+  for i, s in ipairs { "Tap to jump. Hold in the air to turn a backflip, let go to land on the board.", "A clean landing after a big jump gives a boost. A crooked one is game over.", "Red lights mean a chasm: jump at the edge.", "Animals slow you down. Smash a rickshaw and its puller runs after you: stay fast!", "With a wingsuit and full Flow, tap in the air to glide." } do text(s, 60, 248 + i * 34, 17, i == 2 and RED or GREY) end
 end
 
 -- 15. THE FINGER ----------------------------------------------------
