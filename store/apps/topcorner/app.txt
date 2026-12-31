@@ -1,0 +1,13 @@
+id=topcorner
+name=Top Corner
+line=Six-a-side football with a cup to win
+version=1.0
+kind=game
+api=1
+maker=Showaib bin Nasir
+by=showaibbinnasir
+c1=1C9AD6
+c2=0D3F73
+kit=yes
+date=2026-12-31
+about=Real six-a-side football under the floodlights. Hold a finger to run, tap a team-mate to pass, flick to shoot into the top corner. Pick one of eight countries, play a friendly on three levels, or win three matches in a row and lift the cup.
