@@ -162,28 +162,36 @@ local FEATURE = {
   balls = function(hard)                                       -- something heavy rolls down in front of you
     seg(500, .27) for _ = 1, hard > .55 and rnd(1, 2) or 1 do seg(760, .27) balls[#balls + 1] = { x = gi * 16 - 200, v = 0, a = 0, s = .9 + rnd() * .3 } stampRow(gi * 16 - 190, 6, 60, 60) end seg(420, .25)
   end,
+  ramp = function(hard)                                        -- a stunt ramp, with a long, empty slope to land on
+    for _ = 1, hard > .3 and rnd() < .4 and 2 or 1 do seg(420, .25) seg(160, .25) local x, l = gi * 16, rnd(13, 16) * 16
+      local y = gy rails[#rails + 1] = { x0 = x, x1 = x + l, y0 = y, y1 = y - .165 * l, sag = .096 * l, kind = "ramp" }
+      stampRow(x - 190, 5, 26, 0) seg(l + 120, .25) seg(420, .42) seg(1150, .42)
+      local v, u = 455 * SP, 690 for j = 0, 9 do local t = .12 + j * .15 stamps[#stamps + 1] = { x + l + v * .87 * t, y - .165 * l - 30 - u * t + 490 * t * t } end
+      seg(240, .25) end
+  end,
   wire = function() seg(200, .27) seg(120, .27) local x, l = gi * 16, rnd(800, 1900) seg(l + 200, .27) rail(x, x + l, 104, "wire") end,
   roof = function() seg(200, .2) seg(100, .2) local x, l = gi * 16, rnd(420, 640) seg(l + 220, .2) rail(x, x + l, 98, "roof") if rnd() < .5 then local a = gi * 16 l = rnd(400, 560) seg(l + 240, .2) rail(a, a + l, 98, "roof") end end,
 }
-local ORDER = { "roll", "roll", "steep", "rocks", "rocks", "chasm", "chasm", "wire", "wire", "roof" }
+local ORDER = { "roll", "roll", "steep", "rocks", "rocks", "chasm", "chasm", "wire", "wire", "roof", "ramp", "ramp", "ramp" }
 local function feature()
   local x0, m, f = gi * 16, gi / 2
   repeat f = ORDER[rnd(#ORDER)] until f ~= last or f == "roll"
-  if m < 60 then f = "roll" elseif m < 170 and (f == "chasm" or f == "rocks") then f = "wire" end
+  if m < 60 then f = "roll" elseif m < 170 and not ramped then f, ramped = "ramp", true elseif m < 170 and (f == "chasm" or f == "rocks") then f = "wire" end
   if (f == "wire" or f == "roll" or f == "steep") and rnd() < min(.42, m / 6500) then f = rnd() < .5 and "rocks" or m > STAGE[1] and "balls" or f end      -- further down, quiet stretches turn into hard ones
   SP = paceAt(m) last = f FEATURE[f](min(1, m / 3600))
   local x1 = gi * 16
   if x1 > nextBox and f ~= "chasm" then nextBox = x1 + rnd(5200, 9000) boxes[#boxes + 1] = { x = x1 - 60, y = hs(x1 - 60) - 74, k = rnd(1, 3) } end
   if x1 > nextKite then nextKite = x1 + rnd(4200, 8200) kites[#kites + 1] = { x = x1 - 20, y = hs(x1 - 20) - 58, p = rnd() * 6, c = ({ RED, 0xE8A33D, 0x2F73B8 })[rnd(3)] } end
-  if x1 > nextBeast and m > 100 and f ~= "chasm" then nextBeast = x1 + rnd(2600, 5200) * (m > STAGE[2] and .8 or 1) local n = rnd(1, m > STAGE[3] and 4 or 3) for j = 1, n do beasts[#beasts + 1] = { x = x1 - 40 - j * rnd(46, 70), v = 0, top = rnd(250, 330), ph = rnd() * 6, s = .85 + rnd() * .3, h = 0, z = rnd(-10, 14) } end end
-  if x1 > nextRick and f ~= "chasm" and f ~= "rocks" and (S.place - 1 + floor((x1 - 200) / 32 / PLACE_LEN)) % 5 + 1 == 4 then nextRick = x1 + rnd(2300, 4300) for j = 1, m > STAGE[1] and rnd() < .4 and 2 or 1 do ricks[#ricks + 1] = { x = x1 - 150 - (j - 1) * 420, v = 0, ph = rnd() * 6 } end end
+  if x1 > nextBeast and m > 100 and f ~= "chasm" and f ~= "ramp" then nextBeast = x1 + rnd(2600, 5200) * (m > STAGE[2] and .8 or 1) local n = rnd(1, m > STAGE[3] and 4 or 3) for j = 1, n do beasts[#beasts + 1] = { x = x1 - 40 - j * rnd(46, 70), v = 0, top = rnd(250, 330), ph = rnd() * 6, s = .85 + rnd() * .3, h = 0, z = rnd(-10, 14) } end end
+  if x1 > nextRick and f ~= "ramp" and f ~= "chasm" and f ~= "rocks" and (S.place - 1 + floor((x1 - 200) / 32 / PLACE_LEN)) % 5 + 1 == 4 then nextRick = x1 + rnd(2300, 4300) for j = 1, m > STAGE[1] and rnd() < .4 and 2 or 1 do ricks[#ricks + 1] = { x = x1 - 150 - (j - 1) * 420, v = 0, ph = rnd() * 6 } end end
   if x1 > nextBird then nextBird = x1 + rnd(1800, 4200) local n = rnd(3, 6) for j = 1, n do birds[#birds + 1] = { x = x1 - 30 - j * rnd(14, 30), z = rnd(0, 46), p = rnd() * 6 } end end
   while treeAt < x1 - 40 do
     treeAt = max(treeAt, x0) + rnd(70, 250) local ok = not chasmAt(treeAt) and not chasmAt(treeAt + 70) and not chasmAt(treeAt - 70)
-    for i = 1, #rails do local r = rails[i] if r.kind == "roof" and treeAt > r.x0 - 50 and treeAt < r.x1 + 50 then ok = false end end
+    for i = 1, #rails do local r = rails[i] if r.kind ~= "wire" and treeAt > r.x0 - 50 and treeAt < r.x1 + 50 then ok = false end end
     if ok then trees[#trees + 1] = { x = treeAt, z = rnd(38, 58), s = .8 + rnd() * .6, k = rnd(1, 4) } end
   end
 end
+function rampLift(x) for i = 1, #rails do local q = rails[i] if q.kind == "ramp" and x > q.x0 and x < q.x1 then local t = (x - q.x0) / (q.x1 - q.x0) return max(0, hs(x) - (q.y0 + (q.y1 - q.y0) * t + q.sag * 4 * t * (1 - t))) end end return 0 end
 local function trim(l, x) while l[1] and (l[1].x1 or l[1].x or l[1][1]) < x do table.remove(l, 1) end end
 local function grow(x)
   while gi * 16 < x + 1900 do feature() end
@@ -517,8 +525,27 @@ local ROCK = {
 local ROOF = {                                                 -- wall, roof, window, chimney
   { 0xA9A39C, 0x5A5F6E, 0xF6D98E, 1 }, { 0x9A6440, 0x5E3B2B, 0xFFE0A0, 1 }, { 0xA8584A, 0x474D5C, 0xF6E3B0, 2 }, { 0xCF9A5C, 0xA9B6BE, 0x4A3328, 0 }, { 0x8C4F43, 0x3E3A48, 0xF8D98A, 3 } }
 local function railY(r, x) local t = (x - r.x0) / (r.x1 - r.x0) return r.y0 + (r.y1 - r.y0) * t + r.sag * 4 * t * (1 - t) end
+RAMP = { { 0x9A6B42, 0xC4925E, 0x5E3F28 }, { 0xBFD3EA, 0xF6FAFF, 0x7E9CC2 }, { 0xB5342B, 0xE8E4DA, 0x6E1F1B }, { 0xC99B45, 0xE6C274, 0x7C5A22 }, { 0x59657A, 0xF2BE3A, 0x2B3344 } }      -- side, deck, posts
+function drawRamp(q, id)
+  local a0 = pj(q.x0, q.y0, 0) local b0 = pj(q.x1, q.y1, 0) if b0 < -90 or a0 > 890 then return end
+  local s = RAMP[id] local side, deck, post = tc(s[1]), tc(s[2]), tc(s[3]) local n, N, F, G = 8, {}, {}, {}
+  for j = 0, n do local x = q.x0 + (q.x1 - q.x0) * j / n local y = railY(q, x) local a, b, k = pj(x, y, -30) N[j] = { a, b, k } a, b = pj(x, y, 32) F[j] = { a, b } a, b = pj(x, hs(x) + 3, -30) G[j] = { a, b } end
+  local fx, fy = pj(q.x1, hs(q.x1), 32) line(F[n][1], F[n][2], fx, fy, 5 * N[n][3], post)
+  local full = id == 2 or id == 3
+  for j = 1, n do local a, b, c, d = N[j - 1], N[j], G[j - 1], G[j]
+    if full then tri(a[1], a[2], b[1], b[2], c[1], c[2], side) tri(b[1], b[2], c[1], c[2], d[1], d[2], side) line(b[1], b[2], c[1], c[2], 1.6, side) if j < n then line(b[1], b[2], d[1], d[2], 1.6, side) end end end
+  if not full then for j = 2, n, 2 do local a, b, c, d, k = N[j - 2], N[j], G[j - 2], G[j], N[j][3] line(b[1], b[2], d[1], d[2], 5 * k, post) line(c[1], c[2], b[1], b[2], 3 * k, side) if j > 2 then line(a[1], a[2], d[1], d[2], 3 * k, side) end end      -- open, with posts and braces
+    line(G[1][1], G[1][2] - 4, G[n][1], G[n][2] - 10 * N[n][3], 3.5 * N[n][3], side)
+  elseif id == 3 then for j = 3, n, 2 do local a, b = N[j], G[j] line(a[1], a[2], b[1], b[2], 2.5, post) end else for j = 3, n, 2 do local a, b = N[j], G[j] line(a[1], a[2] + 9, b[1] - 6, b[2] - 4, 2, post, .45) end end
+  for j = 1, n do local a, b, c, d = N[j - 1], N[j], F[j - 1], F[j] local e = id ~= 2 and j % 2 == 0 and mixc(deck, side, .28) or deck
+    if j == n then e = tc(RED) end tri(a[1], a[2], b[1], b[2], c[1], c[2], e) tri(b[1], b[2], c[1], c[2], d[1], d[2], e) line(b[1], b[2], c[1], c[2], 1.6, e) end
+  for j = 1, n do local a, b, k = N[j - 1], N[j], N[j][3] line(a[1], a[2], b[1], b[2], 6 * k, j == n and tc(RED) or id == 2 and tc(0xDCE8F6) or side) end
+  for _, j in ipairs { 3, 5 } do local a, b, c, d = N[j], F[j], N[j + 1], F[j + 1] local mx, my = (c[1] + d[1]) / 2, (c[2] + d[2]) / 2 local w = tc(id == 5 and 0x2B3344 or RED) line((a[1] * 3 + b[1]) / 4, (a[2] * 3 + b[2]) / 4, mx, my, 3.5, w) line((a[1] + b[1] * 3) / 4, (a[2] + b[2] * 3) / 4, mx, my, 3.5, w) end      -- arrows
+  for i = 0, 1 do local p = i == 0 and F[n] or N[n] local k = N[n][3] local x, y = p[1], p[2] line(x, y, x, y - 52 * k, 3 * k, post) local w = sin(clock * 7 + i) * 4 * k tri(x, y - 52 * k, x - 27 * k, y - 43 * k + w, x, y - 33 * k, i == 0 and tc(0x2F5F96) or tc(RED)) if col.k > .3 then glow(x, y - 54 * k, 0xFFB45A, .6) end end      -- two flags at the lip
+end
 local function drawRail(r, id)
   local x0, y0, k = pj(r.x0, r.y0, 6) local x1, y1, k1 = pj(r.x1, r.y1, 6) if x1 < -40 or x0 > 840 then return end
+  if r.kind == "ramp" then drawRamp(r, id) return end
   if r.kind == "wire" then
     local c, wire = tc(0x3B3038), tc(0x2A2630)
     for _, q in ipairs { r.x0 - 4, (r.x0 + r.x1) / 2, r.x1 + 4 } do local x, y, z = pj(q, hs(q), 14) if x > -20 and x < 820 then line(x, y + 4, x, y - 128 * z, 5 * z, c) line(x - 9 * z, y - 121 * z, x + 9 * z, y - 121 * z, 3 * z, c) end end
@@ -631,7 +658,7 @@ end
 function drawChase()
   for i = 1, #wreck do local w = wreck[i] local x, y, k = pj(w.x, w.y, 0) if x > -60 and x < 860 then k = k * 1.32 if w.k == 1 then wheel(x, y, k, w.a) elseif w.k == 2 then rickHood(x, y, k, w.a) else line(x - cos(w.a) * 15 * k, y - sin(w.a) * 15 * k, x + cos(w.a) * 15 * k, y + sin(w.a) * 15 * k, 3 * k, tc(w.c)) end end end
   local caught = dead > 0 and R.why == "caught"
-  for n = 1, #chasers do local h = chasers[n] local x, y, k = pj(h.x, hs(h.x) - h.h, h.z) if x > -80 and x < 880 then k = k * 1.3
+  for n = 1, #chasers do local h = chasers[n] local x, y, k = pj(h.x, hs(h.x) - h.h - (h.lift or 0), h.z) if x > -80 and x < 880 then k = k * 1.3
     if h.h < 60 then line(x - 16 * k, y + h.h * ZOOM, x + 16 * k, y + h.h * ZOOM, 5 * k, 0x1B2550, .22) end
     local mode = caught and h.t > 0 and (h.there and "beat" or "run") or h.t > 0 and "run" or "tired" local mx, my = drawPuller(x, y, k, h.ph, mode, -atan(slope(h.x)) * .5, caught and h.x > R.x and -1 or 1)
     if mode == "run" and n <= 2 then                          -- the shout: rays that jump with the loudness of the voice
@@ -711,7 +738,7 @@ function airTraffic(g, dt)
   local r = R planeCd = planeCd - g
   if farPlane then farPlane[1] = farPlane[1] + farPlane[3] * dt if farPlane[1] > 1200 or farPlane[1] < -400 then farPlane = nil end elseif rnd() < dt * .09 then local d = rnd() < .5 and 1 or -1 farPlane = { d > 0 and -60 or 860, rnd(34, 96), d * rnd(34, 62), rnd() < .5 } end
   if r.air and r.leapt and not r.planned and dead == 0 and not r.fly then r.planned = true
-    if planeCd <= 0 and r.vy < -520 and (r.vy < -700 or rnd() < .45) then                  -- where will he be at the top? Fly there
+    if planeCd <= 0 and r.vy < -520 and rnd() < .5 then                  -- where will he be at the top? Fly there
       local ta = -r.vy / GRAV * (power[2] > 0 and 1.6 or 1) local ax, ay = r.x + r.vx * ta, r.y + r.vy * ta * .5 local k = rnd(1, 3) local v = k == 1 and r.vx + 330 or k == 2 and r.vx + 620 or r.vx - 260
       planes[#planes + 1] = { x = ax - v * ta, y = ay - (k == 1 and 118 or 96) - rnd(0, 26), v = v, k = k, t = 0, ta = ta } planeCd = 9 if k == 2 then snd(90, 700, 900, .75, .3) else snd(70, 130, 1300, .35, .24) end end
   elseif not r.air then r.planned = false end
@@ -754,8 +781,8 @@ function traffic(g, dt)
   end
   for i = #wreck, 1, -1 do local w = wreck[i] w.vy = w.vy + GRAV * g w.x, w.y, w.a = w.x + w.vx * g, w.y + w.vy * g, w.a + w.w * g local h = hs(w.x) - (w.k == 1 and 14 or w.k == 2 and 10 or 3) if w.y > h and not chasmAt(w.x) then w.y = h w.vy = -abs(w.vy) * .42 w.vx = w.vx * .72 w.w = w.w * .75 end if w.x < r.x - 700 or w.y > hs(w.x) + 700 then table.remove(wreck, i) end end
   local caught = dead > 0 and r.why == "caught"
-  for n = #chasers, 1, -1 do local h = chasers[n]
-    if h.t > 0 then local v = r.air and r.vx or r.v
+  for n = #chasers, 1, -1 do local h = chasers[n] h.lift = max(rampLift(h.x), (h.lift or 0) - 420 * g)
+    if h.t > 0 then local v = r.air and max(r.vx, 500 * pace) or r.v      -- in the air he keeps his lead
       if caught then                                          -- they gather round him
         local side = n % 2 == 0 and 1 or -1 local to = r.x + side * (34 + n // 2 * 26) h.v = (to - h.x) * 5 h.v = max(-420, min(520, h.v)) h.x = h.x + h.v * g h.there = abs(to - h.x) < 26 h.ph = h.ph + g * (h.there and 9 or 14) h.h = max(0, h.h - 500 * g)
       else
@@ -819,7 +846,7 @@ function bank()
 end
 function world(place)                                    -- a fresh mountain
   H, gi, gy, gs = {}, -90, 0, .25 for i = -90, -90 do H[i] = 0 end
-  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chasers, balls, planes, planeCd, stage, pace, SP = {}, 3000, {}, {}, {}, {}, 5, 0, 1, 1 auto_, zen_ = auto, zen
+  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chasers, balls, planes, planeCd, stage, pace, SP = {}, 3000, {}, {}, {}, {}, 5, 0, 1, 1 ramped, signs = false, {} auto_, zen_ = auto, zen
   last, treeAt, tail, nextBox, nextKite = "", -1400, -90, 3600, 2600
   seg(2000, .27) grow(0) startX = 0 R = newRider(0, hs(0)) R.v = 330
   T, combo, score, flow, boost, power, bits, trail, bn = {}, { n = 0, p = 0 }, 0, 0, 0, { 0, 0, 0 }, {}, {}, 0
@@ -827,11 +854,26 @@ function world(place)                                    -- a fresh mountain
   cine.on, cine.w, cine.t, cine.p = false, 0, 0, nil pa, pb, pmix = place, place, 0 shown = place sign = 3.5 spare = S.gear[5]
   cam.x, cam.y = 0, R.y - 20 weather, wleft, wamt = "clear", rnd(14, 24), 0 bow = 0 light() skyAt = 0
 end
-function begin(z) zen = z auto = false toast = {} day = ({ .06, .14, .3, .46, .52 })[rnd(5)] world(S.place) st = "run" snd(330, 660, 260, 0, .25) end
+-- The goals of this ride hang in the sky behind him, one after the other. They drift by, and each letter flies off as he passes it
+function hangGoals() local x = 500 for i, g in ipairs(goals) do if S.done[i] == 0 then local w = 0 for j = 1, #g.s do w = w + wide(g.s:sub(j, j), 28) end signs[#signs + 1] = { i = i, s = g.s, x = x, w = w } x = x + w + 150 end end end
+function drawSigns()
+  local r = R local rx = pj(r.x, r.y, 0)
+  local function there(x) return max(0, min(1, (x - rx + 42) / 84)) end
+  for n = #signs, 1, -1 do local q = signs[n] local x = rx + q.x - r.x * .5 local y = 170 + sin(clock * 1.3 + n * 2) * 5
+    if x + q.w < rx - 60 then table.remove(signs, n)
+    elseif x < 860 then
+      local a = there(x - 26) if a > .15 then local z = a * a circle(x - 24, y + 18 - (1 - a) * 30, 15 * z, RED) if a > .7 then mid(q.i, x - 24, y + 18, 20, 0xFFFFFF) end end
+      local g, u = goals[q.i], x for j = 1, #q.s do local ch = q.s:sub(j, j) local w = wide(ch, 28) if u > 800 then break end
+        local e = there(u) if e > .02 and ch ~= " " then local dy = sin(clock * 2.2 + j * .45) * 1.8 - (1 - e) ^ 2 * 46 text(ch, u + 2, y + dy + 2, 28, 0x101B33, "left", e * .45) text(ch, u, y + dy, 28, 0xFFFFFF, "left", e) end u = u + w end
+      local l = max(x, rx) if g and x + q.w > l + 8 then local f = min(1, goalNow(q.i) / g.n) rrect(l, y + 40, x + q.w - l, 5, 2, 0xFFFFFF, .4) local m = x + q.w * f if m > l + 5 then rrect(l, y + 40, m - l, 5, 2, 0xFFD65A) end end
+    end end
+end
+function begin(z) zen = z auto = false toast = {} day = ({ .06, .14, .3, .46, .52 })[rnd(5)] world(S.place) st = "run" if not z then hangGoals() end snd(330, 660, 260, 0, .25) end
 function leap(k)
-  local r = R local th = atan(r.rail and (r.rail.y1 - r.rail.y0) / (r.rail.x1 - r.rail.x0) or slope(r.x)) local j = JUMP * RIDERS[1].jump * (k or 1)
+  local r = R local q = r.rail local th = atan(q and (q.y1 - q.y0) / (q.x1 - q.x0) or slope(r.x)) local j = JUMP * RIDERS[1].jump * (k or 1) r.offRamp = false
+  if q and q.kind == "ramp" then local t = (r.x - q.x0) / (q.x1 - q.x0) th = atan((q.y1 - q.y0 + q.sag * 4 * (1 - 2 * t)) / (q.x1 - q.x0)) j = j * (1 + t * .12) r.offRamp = true if t > .55 then trick("Super ramp!", 60) end end      -- a tap near the lip throws him highest
   if r.air then r.vy = min(r.vy, 0) - j else r.vx, r.vy = r.v * cos(th) + j * max(0, sin(th)) * .35, r.v * sin(th) - j * cos(th) end
-  r.air, r.rail, r.leapt, r.rot, r.flips, r.cv, r.offRail, r.t = true, nil, true, 0, 0, -5, r.rail and true or false, 0 coyote = 0 buffer = 0
+  r.air, r.rail, r.leapt, r.rot, r.flips, r.cv, r.offRail, r.t = true, nil, true, 0, 0, -5, q and q.kind ~= "ramp" or false, 0 coyote = 0 buffer = 0
   for _ = 1, 6 do puff(r.x - 14, r.y, r.z, r.vx * .5 + rnd(-60, 40), -rnd(30, 150), 2 + rnd() * 2.4) end snd(260, 520, 130, .15, .22)
 end
 function crash(why)
@@ -856,6 +898,7 @@ function landed(sl)
   if flips > 0 then if off < .3 then best("p", (T.p or 0) + 1) combo.p = combo.p + 15 tell("Perfect landing") end count("f", flips) best("F", flips) if r.offRail then count("j") end if r.over then count("X") end end
   if r.over then count("x") r.over = false end
   if long > BIG * .85 or impact > 420 then shake = max(shake, min(1, .42 + max(0, long - BIG) * .3 + impact / 2600)) snd(70, 38, 300, .5, .34) for i = 1, 8 do puff(r.x + rnd(-40, 60), r.y, r.z + rnd(-20, 40), (i % 2 * 2 - 1) * rnd(120, 360) + r.v * .5, -rnd(30, 150), 3 + rnd() * 4) end end
+  if r.offRamp then if flips > 0 then combo.p = combo.p + 50 * flips tell(flips > 1 and "Ramp stunt x" .. flips or "Ramp stunt") end r.offRamp = false end
   r.flips, r.t = 0, 0
   for _ = 1, min(16, 3 + floor(impact / 40)) do puff(r.x + rnd(-10, 14), r.y, r.z + rnd(-12, 12), r.v * .6 + rnd(-90, 120), -rnd(20, 60 + floor(impact * .3)), 2 + rnd() * 3.8) end
   snd(150, 80, 110, .7, min(.35, .08 + impact / 1600)) coyote = .09
@@ -882,7 +925,7 @@ function step(dt)                                        -- physics, 100 or more
     if dead == 0 and r.vy > 0 then for i = 1, #rails do local q = rails[i] if r.x > q.x0 and r.x < q.x1 and oy <= railY(q, max(q.x0, ox)) + 5 and r.y >= railY(q, r.x) then
       local s = (q.y1 - q.y0) / (q.x1 - q.x0) if abs(wrap(r.A + atan(s))) < 1.2 or auto or zen then
         r.rail, r.air, r.fly = q, false, false r.v = r.vx * cos(atan(s)) + r.vy * sin(atan(s)) * .5 r.y = railY(q, r.x) if r.flips and r.flips > 0 then count("f", r.flips) best("F", r.flips) if r.offRail then count("j") end r.flips = 0 end if r.over then count("x") r.over = false end
-        r.cv = r.cv + 3 trick(q.kind == "wire" and "Wire ride" or "Roof ride", 25) snd(900, 1300, 90, .2, .2) return end end end end
+        r.cv = r.cv + 3 if q.kind ~= "ramp" then trick(q.kind == "wire" and "Wire ride" or "Roof ride", 25) end snd(900, 1300, 90, .2, .2) return end end end end
     local c = chasmAt(r.x) local h = hs(r.x)
     if c then if dead == 0 and r.y > h + 26 then crash("fell") end
     elseif r.y >= h then
@@ -894,15 +937,19 @@ function step(dt)                                        -- physics, 100 or more
     local th = atan(sl) local c, s = cos(th), sin(th)
     local a = GRAV * s - (r.rail and .008 or FRICTION) * GRAV * c - DRAG / (L.speed * L.speed * pace * pace) * r.v * r.v
     if boost > 0 then a = a + 330 end if rush then a = a + 230 end if r.rail then a = a + 70 * (L.rail or 1) end if r.v < 330 * pace then a = a + 300 * pace end for i = 1, #chasms do local q = chasms[i].x0 - r.x if q > 0 and q < 640 * pace and r.v < 475 * pace then a = a + 660 * pace end end      -- the run-up to a chasm always gives enough speed to clear it
+    if r.rail and r.rail.kind == "ramp" then a = max(a, r.v < 470 * pace and 380 or 0) end      -- a ramp never slows him down
     r.v = r.v + a * dt local d = r.v * dt r.x = r.x + d * c local want = -th
     if r.rail then
-      local q = r.rail count("g", d / 32) combo.p = combo.p + d / 32 * 1.5 if rnd() < dt * 30 then puff(r.x - 6, r.y, 0, r.v * .5 + rnd(-40, 40), -rnd(20, 110), 1.6, 0xFFD36B) end
-      if r.x >= q.x1 then r.rail, r.air, r.leapt, r.rot, r.flips, r.offRail = nil, true, false, 0, 0, true r.vx, r.vy = r.v * c, r.v * s coyote = .1 else r.y = railY(q, r.x) end
+      local q = r.rail if q.kind ~= "ramp" then count("g", d / 32) combo.p = combo.p + d / 32 * 1.5 end if rnd() < dt * 30 then puff(r.x - 6, r.y, 0, r.v * .5 + rnd(-40, 40), -rnd(20, 110), 1.6, 0xFFD36B) end
+      if r.x >= q.x1 and q.kind == "ramp" then                 -- the lip throws him into the sky
+        r.rail, r.air, r.leapt, r.rot, r.flips, r.offRail, r.offRamp, r.t = nil, true, true, 0, 0, false, true, 0 r.vx, r.vy = r.v * c, r.v * s - JUMP * .75 r.cv = -6 coyote = 0 buffer = 0 count("a", 0) trick("Ramp!", 30) snd(240, 900, 320, .25, .3)
+        for i = 1, 12 do puff(r.x - 10, r.y, r.z + rnd(-20, 20), r.vx * .4 + rnd(-80, 80), -rnd(60, 260), 2 + rnd() * 3) end
+      elseif r.x >= q.x1 then r.rail, r.air, r.leapt, r.rot, r.flips, r.offRail = nil, true, false, 0, 0, true r.vx, r.vy = r.v * c, r.v * s coyote = .1 else r.y = railY(q, r.x) end
     else
       local gap = chasmAt(r.x)
       -- the snow falls away faster than the rider can fall: into the air
       if gap or (slope(r.x + 10) - slope(r.x - 10)) / 20 * r.v * r.v * c * c > GRAV * 1.12 then r.air, r.leapt, r.rot, r.flips, r.offRail = true, false, 0, 0, false r.vx, r.vy = r.v * c, r.v * s coyote = .1 if gap then r.y = gap.y end
-      else r.y = hs(r.x) if coyote <= 0 then bank() end end
+      else r.y = hs(r.x) if coyote <= 0 then bank() end for i = 1, #rails do local q = rails[i] if q.kind == "ramp" and r.x >= q.x0 and r.x < q.x0 + 48 then r.rail = q r.y = railY(q, r.x) snd(120, 260, 260, .5, .2) break end end end
       -- long turns from edge to edge
       r.ph = r.ph + dt * (1 + r.v / 520)
     end
@@ -920,7 +967,7 @@ function newPlace(m)
 end
 function pilot()                                         -- rides by itself behind the menu
   local r = R if r.air then local t, y, vy, x = 0, r.y, r.vy, r.x while t < 1.6 and y < hs(x) do t = t + .06 vy = vy + GRAV * .06 y = y + vy * .06 x = x + r.vx * .06 end hold = (r.spun and r.rot < 4.9 and r.rot > .4) or (not r.spun and t > 1.2 and r.leapt) holdT = 1
-  else hold = false r.spun = false for i = 1, #rocks do local d = rocks[i].x - r.x if d > 0 and d < r.v * .5 then leap() return end end for i = 1, #chasms do local d = chasms[i].x0 - r.x if d > 0 and d < r.v * .05 then leap() return end end for i = 1, #rails do local d = rails[i].x0 - r.x if d > 0 and d < r.v * .5 and not r.rail then leap() return end end end
+  else hold = false r.spun = false for i = 1, #rocks do local d = rocks[i].x - r.x if d > 0 and d < r.v * .5 then leap() return end end for i = 1, #chasms do local d = chasms[i].x0 - r.x if d > 0 and d < r.v * .05 then leap() return end end for i = 1, #rails do local d = rails[i].x0 - r.x if rails[i].kind ~= "ramp" and d > 0 and d < r.v * .5 and not r.rail then leap() return end end end
 end
 function finishRun()
   local m = floor(metres()) score = score + m + (T.c or 0) * 5 best("t", score) checkGoals()
@@ -1026,7 +1073,7 @@ function instances(a, b)                                       -- small things a
     end end end
 end
 function scene(dt)
-  glows = 0 local r = R edge(FT, ZF) edge(BT, ZB) backdrop() ground()
+  glows = 0 local r = R edge(FT, ZF) edge(BT, ZB) backdrop() if signs[1] and st ~= "menu" and cine.w < .1 then drawSigns() end ground()
   local a, b = CX - 400 / ZOOM - 60, CX + 640 / ZOOM + 60 instances(a, b)
   for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), t.z) if x > -60 and x < 860 and k < 6 then TREE[pmix < .5 and pa or pb](x, y + 2, k * t.s, t.k) end end end
   for i = 1, #chasms do local c = chasms[i] for s = 0, 2 do local q = c.x0 - 30 - s * 170 local x, y, k = pj(q, hs(q), 40) if x > -40 and x < 840 then line(x, y, x, y - 46 * k, 3 * k, tc(0x2F3440)) local on = (clock * 2.4 + s * .33) % 1 < .5 if on then glow(x, y - 50 * k, 0xFF4B3A, .8) end circle(x, y - 50 * k, 5 * k, on and 0xFF8A70 or tc(0x9C2C22)) end end end      -- red lights warn of a chasm
@@ -1040,7 +1087,7 @@ function scene(dt)
   drawPlanes()
   -- a soft shadow, the rider, and flying snow
   if not (r.why == "fell" and dead > .9) then
-    if not chasmAt(r.x) then local x, y, k = pj(r.x, hs(r.x), r.z) local h = max(0, hs(r.x) - r.y) local s = max(.2, 1 - h / 260) local sl = slope(r.x) line(x - 20 * k * s, y - 20 * k * s * sl, x + 20 * k * s, y + 20 * k * s * sl, 6 * k * s, 0x1B2550, .24 * s) end
+    if not chasmAt(r.x) then local gy_ = hs(r.x) - rampLift(r.x) local x, y, k = pj(r.x, gy_, r.z) local h = max(0, gy_ - r.y) local s = max(.2, 1 - h / 260) local sl = slope(r.x) line(x - 20 * k * s, y - 20 * k * s * sl, x + 20 * k * s, y + 20 * k * s * sl, 6 * k * s, 0x1B2550, .24 * s) end
     if (power[3] > 0 or boost > 0) and cine.w < .3 and dead == 0 then                -- the boost: fire on the snow behind the board, wind, and a ring where he touched down
       local ice, p = power[3] > 0, min(1, max(boost, power[3])) local x, y = pj(r.x, r.y, 0) glow(x - 24, y - 12, ice and 0x7FE3FF or 0xFFB347, .95 * p, boost > .8)
       if not r.air then local px, py = x - 12, y - 3 for i = 1, 6 do local q = r.x - 14 - i * 24 local a, b = pj(q, (r.rail and r.y or hs(q)) - 4, 0) b = b + sin(clock * 40 + i * 2) * i * .7 line(px, py, a, b, (15 - i * 2) * p, ice and (i < 3 and 0xE6FBFF or 0x7FD8F5) or (i < 3 and 0xFFF0B0 or i < 5 and 0xFFB23E or 0xF0702E), 1 - i * .13) px, py = a, b end end
@@ -1127,7 +1174,7 @@ function hud(dt)
   if sayT > 0 and not zen then
     if say ~= sayWas then sayWas, sayAt = say, clock end local t = clock - sayAt local gold = say:find("oost") or say:find("Perfect") or say:find("flip") local bad = say:find("Bump") or say:find("Shaky") or say:find("Run!") or say:find("Caught")
     local sy = cine.p and cine.w > .2 and 338 or 0 local w = kinetic(say, 400, 74 + sy, 40, bad and 0xFF9C8A or gold and 0xFFD65A or 0xFFFFFF, t, sayT, "slam") local e = ease(t * 3.2) * min(1, sayT * 4) line(400 - w * .56 * e, 126 + sy, 400 + w * .56 * e, 126 + sy, 3, gold and RED or 0xFFFFFF, min(1, sayT * 4))
-    if combo.n > 1 then local q = min(1, sayT * 3) rrect(400 - 62, 135 + sy, 124, 28, 14, RED, q) mid(floor(combo.p) .. "  x" .. combo.n, 400, 149 + sy, 20, 0xFFFFFF, q) end
+    if combo.n > 1 and sy == 0 then local q = min(1, sayT * 3) rrect(400 - 62, 135 + sy, 124, 28, 14, RED, q) mid(floor(combo.p) .. "  x" .. combo.n, 400, 149 + sy, 20, 0xFFFFFF, q) end
   else sayWas = "" end
   -- a new place: its name drops in, a postmark lands beside it
   if sign > 0 and cine.w < .1 then local t, p = 3.5 - sign, PLACES[shown] local a = min(1, sign * 2.5) local w = kinetic(p.name, 40, 360, 60, 0xFFFFFF, t, sign, "drop", "left") local e = ease(t * 1.6) * a stripe(42, 428, max(30, w * e), 5, true) if t > .35 then kinetic(p.sub, 42, 438, 20, 0xFFFFFF, t - .35, sign, "rise", "left") end
