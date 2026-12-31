@@ -15,5 +15,5 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 - Tricks fill Flow. With a wingsuit from the depot and full Flow, tap in the air to glide.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.2
+**Version:** 1.3
 **Kind:** game
