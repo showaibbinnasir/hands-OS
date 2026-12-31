@@ -692,14 +692,21 @@ function traffic(g, dt)
     elseif h.t <= 0 and dead == 0 then trick("Escaped!", 80) snd(520, 1040, 220, 0, .24) if not r.air and not r.rail then coyote = .05 end end
   else h.v = toward(h.v, 0, g * 3) h.x = h.x + h.v * g h.ph = h.ph + g * 2 h.h = max(0, h.h - 300 * g) if h.x < r.x - 760 then chase = nil end end
 end
--- The voice. The board has no player for recordings, only eight simple tones. So the recording was taken apart, 30 times a second,
--- into its five strongest pitches and its breath, and is sung again here. Two of the eight tones stay free for the music
+-- The voice. From hands OS 1.10 the board plays the recording itself, voice.mp3. An older board has only eight simple tones: for that one
+-- the recording was taken apart, 30 times a second, into its five strongest pitches and its breath, and is sung again. The same table moves his mouth
+VOICE_LOOP = 7.2                                              -- seconds until it starts again: 36 steps of the chase beat, so it always falls on a beat
+function voiceOff() if RECORD and voiceOn then stopsound(RECORD) voiceOn = false end end
 voiceT, voiceL, voiceGo = -1, 0, 0
 VOICE_N, VOICE_TOP = 211, 1
-function voiceStart() voiceT, voiceGo = 0, 0 beat, note = 0, -1 end
+function voiceStart() voiceOff() voiceT, voiceGo = 0, 0 beat, note = 0, -1 end
 function voice(dt)
   if voiceT < 0 then voiceL = toward(voiceL, 0, dt * 9) return end
-  if not chase or chase.t <= 0 or dead > 0 then voiceT = -1 return end
+  if not chase or chase.t <= 0 or dead > 0 then voiceT = -1 voiceOff() return end
+  if RECORD then
+    voiceT = voiceT + dt if voiceT >= VOICE_LOOP then voiceT = voiceT - VOICE_LOOP voiceOn = false end
+    if not voiceOn then voiceOn = true if S.sound == 1 then playsound(RECORD, .62) end end
+    local i, sum = floor(voiceT * 30), 0 if i < VOICE_N then for k = 1, 5 do local a = VOICE:byte(i * 11 + k * 2) a = ((a > 92 and a - 1 or a) - 35) / 90 sum = sum + a * a end end voiceL = toward(voiceL, min(1, sum * 1.15), min(1, dt * 22)) return
+  end
   voiceT = voiceT + dt voiceGo = voiceGo - dt if voiceGo > dt * .5 then return end
   local hop = max(.0333, dt * floor(.0333 / dt + .5)) voiceGo = voiceGo + hop if voiceGo < 0 then voiceGo = hop end
   local i = floor(voiceT * 30) % (VOICE_N + 14) if i >= VOICE_N then voiceL = toward(voiceL, 0, .4) return end      -- it starts again after a short breath
@@ -1139,13 +1146,14 @@ function Back()                                                -- one step back.
 end
 
 -- 16. START AND EVERY PICTURE ---------------------------------------
-function Start() IM = {} for _, n in ipairs { "ride", "spin", "fall", "glow", "spark" } do IM[n] = image(n .. ".png") end recall() S.rider = 1 readGoals() ridges() day = .52 light() world(S.place) auto = true day = .5 end
+function Start() if sound and playsound then RECORD = sound("voice.mp3") end IM = {} for _, n in ipairs { "ride", "spin", "fall", "glow", "spark" } do IM[n] = image(n .. ".png") end recall() S.rider = 1 readGoals() ridges() day = .52 light() world(S.place) auto = true day = .5 end
 tick = 0
 even = .0166
 function Frame(dt)
   -- the time between two pictures jumps about by a few milliseconds. Evened out, the ride looks smoother
   if dt > 0 then if dt > .05 then even = dt else even = even + (dt - even) * .18 end dt = even end
   if st ~= was_ then if was_ and not (st == "pause" or was_ == "pause" or st == "photo" or was_ == "photo") and st ~= "over" then sweep() end was_ = st opened = clock end
+  if voiceOn and st ~= "run" then voiceOff() if voiceT >= 0 then voiceT, beat, note = 0, 0, -1 end end
   clock = clock + dt tick = tick + dt if st ~= held then held = nil end if tick > .3 then tick = 0 if st == "run" then checkGoals() end end SCREENS[st](dt) drawWipe(dt) fpsMark() end
 
 -- 17. THE RIDER AS A MESH, made from the 3D model. v: right, up, towards us, in millimetres. t: three corners and a color

@@ -1,7 +1,7 @@
 id=postcardslope
 name=Postcard Slopes
 line=Ride the mail downhill through five places
-version=1.4
+version=1.5
 kind=game
 api=1
 maker=Showaib bin Nasir

@@ -16,5 +16,5 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 - In Chittagong, jump over the rickshaws. Smash one and its puller runs after you for ten seconds.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.4
+**Version:** 1.5
 **Kind:** game
