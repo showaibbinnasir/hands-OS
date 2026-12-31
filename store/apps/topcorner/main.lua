@@ -1,5 +1,6 @@
 -- TOP CORNER. Six-a-side football for hands OS.
 -- Hold a finger on the grass: your player runs there.
+-- Buttons: PASS, SHOOT, BOOST with the ball. SWITCH, TACKLE, BOOST without it.
 -- Tap a team-mate: pass. Tap the goal, or flick: shoot. Without the ball, tap: slide in.
 -- The screen is 800 x 480. Everything used here is in GUIDE.md.
 
@@ -9,9 +10,9 @@ local HALF = 70                      -- seconds in one half
 local RUN = 7.6                      -- how fast everybody runs
 local SHOT = 27                      -- how hard a shot is
 local LEVELS = {                     -- run: speed, steal: tackling, miss: bad aim, save: how quick the keeper is
-  { n = "Easy",   run = .84, steal = .9,  miss = 1.5, save = .68 },
-  { n = "Normal", run = .94, steal = 1.6, miss = 1.0, save = .82 },
-  { n = "Hard",   run = 1.01, steal = 2.3, miss = .75, save = .97 },
+  { n = "Easy",   run = .88, steal = 1.2, slide = .5, boost = .05,  miss = 1.5, save = .68 },
+  { n = "Normal", run = .99, steal = 2.4, slide = .8,  boost = .12, miss = .9, save = .92 },
+  { n = "Hard",   run = 1.03, steal = 2.8, slide = 1.1, boost = .25, miss = .75, save = 1 },
 }
 -- name, short name, shirt, stripes (or nil), shorts, socks, second shirt when both look alike
 local TEAMS = {
@@ -24,6 +25,19 @@ local TEAMS = {
   { "Nigeria",    "NGA", 0x2FB56A, 0xF6F6F4, 0xF6F6F4, 0x2FB56A, 0xF6F6F4 },
   { "England",    "ENG", 0xF6F6F4, nil,      0x26305E, 0xF6F6F4, 0xD8344A },
 }
+-- the players of every country, keeper first. Made-up people: write any names you like here
+local NAMES = {
+  { "Anik Sarker", "Rafid Talukder", "Tanvir Kabir", "Shuvo Mondal", "Nayeem Bhuiyan", "Imran Sikder" },
+  { "Bruno Salvatierra", "Ivan Quiroga", "Nahuel Ferreyra", "Tomas Bustamante", "Ramiro Ledesma", "Ciro Villalba" },
+  { "Otavio Brandao", "Caio Sampaio", "Renan Queiroz", "Davi Nogueira", "Igor Valadares", "Luan Peixoto" },
+  { "Henrik Vossberg", "Malte Lindner", "Jannik Ostertag", "Till Brenneke", "Falk Reinders", "Moritz Hagedorn" },
+  { "Bastien Carpentier", "Loic Marchandeau", "Yanis Delorme", "Remi Fontanel", "Theo Garrigue", "Mathis Vautrin" },
+  { "Haruki Mizuno", "Sota Kurihara", "Ren Fujisawa", "Daichi Okabe", "Yuto Shirakawa", "Kaito Narumi" },
+  { "Chidi Okonjo", "Emeka Nwadike", "Tunde Adeleke", "Sola Bankole", "Obinna Ezeudu", "Kunle Fashola" },
+  { "Harvey Thornbury", "Callum Ashdown", "Ollie Whitcombe", "Dan Hartnell", "Toby Fairclough", "Alfie Marsden" },
+}
+local NUMBERS = { 1, 4, 5, 8, 9, 10 }
+local BOOST, FULL = 1.4, 2.4         -- the booster: how much faster, and how many seconds a full one lasts
 local ROUNDS = { "Quarter-final", "Semi-final", "Final" }
 
 -- 2. THE PITCH AND THE CAMERA ---------------------------------------
@@ -54,6 +68,8 @@ local screen = "menu"                -- menu or match
 local team, level, cups, stage, wins, seen = 1, 1, 0, 0, 0, 0      -- these are saved
 local foes = { 2, 3, 4 }
 local all, B, me, S = {}, {}, nil, {}        -- players, ball, the one you move, the match
+local R = {}                                 -- the referee
+local auto = false                           -- true while a pass is on its way: he runs by himself
 local crowd, snd = nil, {}
 local g, hist, fingers = nil, {}, 0          -- the finger
 local wob, cheer, T = 0, 0, 0                -- net wobble, crowd jumping, time
@@ -87,10 +103,13 @@ local function kits(a, b)
   end
 end
 local function people()
-  all = {}
+  all, S.gk, S.cards = {}, {}, { {}, {} }
+  R = { x = 0, z = 6, vx = 0, vz = 0, fx = 0, fz = -1, ph = 0, stun = 0, slide = 0, skin = SKIN[rnd(6)], hair = HAIR[rnd(6)] }
   for t = 1, 2 do for i = 1, 6 do
     all[#all + 1] = { t = t, i = i, dir = t == 1 and 1 or -1, gk = i == 1, x = 0, z = 0, vx = 0, vz = 0, fx = t == 1 and 1 or -1, fz = 0, ph = i, cd = 0, stun = 0, slide = 0, try = 0, th = 0, hold = 0,
-      skin = SKIN[(i * 5 + t * 3 + S.id[t]) % 6 + 1], hair = HAIR[(i * 3 + t + S.id[t]) % 6 + 1], tx = 0, tz = 0, w = i * 1.7 + t }
+      skin = SKIN[(i * 5 + t * 3 + S.id[t]) % 6 + 1], hair = HAIR[(i * 3 + t + S.id[t]) % 6 + 1], tx = 0, tz = 0, w = i * 1.7 + t,
+      name = NAMES[S.id[t]][i], short = string.match(NAMES[S.id[t]][i], "%S+$") }
+    if i == 1 then S.gk[t] = all[#all] end
   end end
 end
 local function kickoff(t)            -- everybody to their places, team t begins
@@ -100,14 +119,19 @@ local function kickoff(t)            -- everybody to their places, team t begins
     if p.i > 4 then p.x = -4 * p.dir end
     p.vx, p.vz, p.stun, p.slide, p.cd, p.dive, p.fx, p.fz = 0, 0, 0, 0, 0, nil, p.dir, 0
   end
-  local taker = all[(t - 1) * 6 + 4]
+  local taker
+  for _, p in ipairs(all) do
+    p.down, p.jump, p.boost = nil, nil, nil
+    if p.t == t and not p.gk and (not taker or p.i == 4) then taker = p end
+  end
+  R.x, R.z = 0, 6
   taker.x, taker.z = -.9 * taker.dir, 0
   B = { x = 0, z = 0, h = 0, vx = 0, vz = 0, vh = 0, roll = 0, prot = 1.6, last = t }
   S.mode, S.wait, S.taker, S.say = "ready", 1, taker, nil
   me = nil
 end
 local function begin(a, b, lv, cup, demo)
-  S = { id = { a, b }, g = { 0, 0 }, clock = 0, half = 1, lv = LEVELS[lv], cup = cup, demo = demo, first = rnd(2), mode = "ready", wait = 1, goals = {} }
+  S = { id = { a, b }, g = { 0, 0 }, clock = 0, half = 1, lv = LEVELS[lv], cup = cup, demo = demo, first = rnd(2), mode = "ready", wait = 1, goals = {}, energy = 1 }
   kits(a, b) people() kickoff(S.first)
   cx, cheer, wob = 0, 0, 0
 end
@@ -115,6 +139,7 @@ local function speedOf(p)
   local v = RUN
   if B.owner == p then v = v * .9 end
   if p == me then v = v * 1.06 elseif p.t == 2 or S.demo then v = v * S.lv.run elseif B.owner ~= p then v = v * .96 end
+  if p.boost then v = v * BOOST end
   return v
 end
 local function steer(p, tx, tz, sp, dt)
@@ -204,12 +229,12 @@ local function lunge(p, x, z)        -- slide in for the ball
   if p.slide > 0 or p.stun > 0 or p.cd > 0 or p.gk then return end
   local dx, dz = x - p.x, z - p.z
   local d = max(.1, (dx * dx + dz * dz) ^ .5)
-  p.slide, p.fx, p.fz = .42, dx / d, dz / d
+  p.slide, p.hit, p.fx, p.fz = .42, nil, dx / d, dz / d
   p.vx, p.vz = p.fx * 13.5, p.fz * 13.5
   if screen == "match" then tone(300, 120, 160, .8, .16) end
 end
 local function tap(sx, sy)
-  if S.demo or S.mode ~= "play" or not me then return end
+  if S.demo or S.mode ~= "play" or not me or auto then return end
   local x, z = un(sx, sy)
   if B.owner == me then
     if x > PX - 4 and abs(z) < GW + 5 and B.x > 6 then
@@ -223,12 +248,14 @@ local function tap(sx, sy)
       end
     end
   elseif not B.owner or B.owner.t == 2 then
+    local q, d = near(1, x, z, me)
+    if q and d < 2.2 and d < dist(x, z, B.x, B.z) then me = q S.picked = true return end      -- tap one of yours: move him
     if dist(x, z, B.x, B.z) < 6 then x, z = B.x + B.vx * .15, B.z + B.vz * .15 end
     lunge(me, x, z)
   end
 end
 local function flick(dx, dy, fast)
-  if S.demo or S.mode ~= "play" or not me then return end
+  if S.demo or S.mode ~= "play" or not me or auto then return end
   local bx, by = pr(B.x, B.z)
   local d = (dx * dx + dy * dy) ^ .5
   local x, z = un(bx + dx / d * 60, by + dy / d * 60)
@@ -243,7 +270,46 @@ local function flick(dx, dy, fast)
   local l = (ux * ux + uz * uz) ^ .5
   kick(me, B.x + ux / l * 20, B.z + uz / l * 20, 23, 4.5)
 end
-function Down(x, y) if screen == "match" then g = { x = x, y = y, t = now() } hist = { { x, y, g.t } } end end
+-- the three round buttons
+local BUT = { { 548, 428, 38 }, { 640, 428, 38 }, { 742, 424, 46 } }
+local lit = { 0, 0, 0 }
+local function press(i)
+  if S.demo or S.mode ~= "play" or not me then return end
+  if i == 3 then                     -- BOOST: on, or off again to save some
+    if S.fast then S.fast = false elseif S.energy > .2 then S.fast = true if screen == "match" then tone(300, 900, 180, .1, .25) end end
+    return
+  end
+  if auto then return end            -- the pass is still on its way
+  if B.owner == me then
+    if i == 1 then
+      local q = bestPass(me, true) or near(1, me.x + 9, me.z, me)
+      if q then pass(me, q) end
+    elseif B.x > -2 then
+      local k = S.gk[2]
+      shoot(me, (k.z > .25 and -1 or k.z < -.25 and 1 or rnd(2) * 2 - 3) * (GW - .7), 1.02, .8)
+    else kick(me, B.x + 26, B.z * .6, 24, 6) end
+  elseif i == 1 then                 -- SWITCH: the next one, nearest to the ball first
+    local l = {}
+    for _, p in ipairs(all) do if p.t == 1 and not p.gk then l[#l + 1] = p end end
+    table.sort(l, function(a, b) return dist(a.x, a.z, B.x, B.z) < dist(b.x, b.z, B.x, B.z) end)
+    S.seen = S.seen or {}
+    S.seen[me] = true
+    local q
+    for _, p in ipairs(l) do if p ~= me and not S.seen[p] then q = p break end end
+    if not q then S.seen = { [me] = true } q = l[1] ~= me and l[1] or l[2] end
+    if q then me = q S.picked = true tone(600, 760, 45, 0, .2) end
+  else                               -- TACKLE
+    if dist(me.x, me.z, B.x, B.z) < 9 then lunge(me, B.x + B.vx * .15, B.z + B.vz * .15) else lunge(me, me.x + me.fx, me.z + me.fz) end
+  end
+end
+local function onButton(x, y)
+  if screen ~= "match" then return end
+  for i = 1, 3 do
+    local b = BUT[i]
+    if dist(x, y, b[1], b[2]) < b[3] + 7 then lit[i] = .15 press(i) return true end
+  end
+end
+function Down(x, y) if screen == "match" and not onButton(x, y) then g = { x = x, y = y, t = now() } hist = { { x, y, g.t } } end end
 function Move(x, y)
   if not g then return end
   hist[#hist + 1] = { x, y, now() }
@@ -264,7 +330,7 @@ local function second()              -- a second finger taps while the first one
   local q = { touches() }
   if #q >= 4 and fingers == 2 and P.on then
     local i = abs(q[1] - P.x) + abs(q[2] - P.y) > abs(q[3] - P.x) + abs(q[4] - P.y) and 1 or 3
-    tap(q[i], q[i + 1])
+    if not onButton(q[i], q[i + 1]) then tap(q[i], q[i + 1]) end
   end
   fingers = #q
 end
@@ -275,11 +341,16 @@ local function think(p, dt)          -- the computer has the ball
   local dg = dist(p.x, p.z, gx, 0)
   p.th = p.th - dt
   local o, od = near(3 - p.t, p.x, p.z)
+  if p.boost then p.boost = p.boost - dt if p.boost <= 0 then p.boost = nil end
+  elseif od > 2 and rnd() < S.lv.boost * dt then p.boost = 1.3 end
   if p.th <= 0 and S.mode == "play" then
+    if B.pen then
+      B.pen = nil shoot(p, (rnd(2) * 2 - 3) * (GW - .8), 1, S.lv.miss * .8) return
+    end
     p.th = .2 + rnd() * .2
     local lv = p.t == 2 and S.lv or LEVELS[2]
     if dg < 19 and abs(p.z) < 13 and rnd() < .22 + (19 - dg) * .055 then
-      local k = all[(2 - p.t) * 6 + 1]
+      local k = S.gk[3 - p.t]
       shoot(p, (k.z > .3 and -1 or k.z < -.3 and 1 or (rnd(2) * 2 - 3)) * (GW - .8), .9 + rnd() * .15, lv.miss) return
     end
     if od < 3.4 or rnd() < .14 or B.set then
@@ -343,6 +414,7 @@ local function keeper(p, dt)
   steer(p, gx + dx / l * out, clamp(dz / l * out * 1.15, -GW + .5, GW - .5), RUN * .75, dt)
 end
 local function others(p, dt, chase)  -- everybody without the ball
+  p.boost = nil
   local o = B.owner
   if B.to == p and not o or chase[p.t] == p then
     local v = speedOf(p)
@@ -364,21 +436,23 @@ local function others(p, dt, chase)  -- everybody without the ball
     if q and d < 9 then x, z = x + (q.x - p.dir * 2 - x) * .65, z + (q.z * .92 - z) * .65 end
     x = max(x * p.dir, -PX + 4) * p.dir
   end
+  if S.pen then x = clamp(x, -PX + 13, PX - 13) end
   steer(p, x, clamp(z, -PZ + 1.5, PZ - 1.5), speedOf(p) * .92, dt)
 end
 
 -- 9. THE RULES ------------------------------------------------------
 local function own(p, prot)
-  B.owner, B.to, B.shot, B.last = p, nil, nil, p.t
+  B.owner, B.to, B.shot, B.last, B.pen = p, nil, nil, p.t, nil
   B.prot, B.vh, B.h, p.hold, p.th = prot or .3, 0, 0, 0, .12 + rnd() * .15
   if p.gk then B.prot = 99 end
 end
-local function restart(t, x, z, say) -- the ball went out
-  S.mode, S.wait, S.say, S.long = "ready", .9, say, 0
+local function restart(t, x, z, say) -- the ball went out, or a foul
+  S.pen = say == "Penalty"
+  S.mode, S.wait, S.say, S.long = "ready", S.pen and 2 or .9, say, 0
   B.owner, B.to, B.shot = nil, nil, nil
   B.vx, B.vz, B.vh, B.last = 0, 0, 0, t
   S.spot = { x, z }
-  S.taker = say == "Goal kick" and all[(t - 1) * 6 + 1] or near(t, x, z)
+  S.taker = say == "Goal kick" and S.gk[t] or near(t, x, z)
   whistle()
 end
 local function out()                 -- did it cross a line?
@@ -390,7 +464,8 @@ local function out()                 -- did it cross a line?
     if abs(B.z) < GW and B.h < GH then              -- GOAL
       local t = side == 1 and 1 or 2
       S.g[t] = S.g[t] + 1
-      S.mode, S.wait, S.by, S.scored = "goal", 3.1, B.shot or B.from or near(t, B.x, B.z), t
+      S.mode, S.wait, S.by, S.scored = "goal", 5.2, B.shot or B.from or near(t, B.x, B.z), t
+      S.party, S.when = rnd(3), S.gold and "golden goal" or min(90, floor(S.clock / HALF * 45) + 1) .. "'"
       if S.by.t ~= t then S.by = near(t, B.x, B.z) S.og = true else S.og = nil end
       S.goals[#S.goals + 1] = t
       wob, cheer = 1, t == 1 and 3 or 1.4
@@ -463,13 +538,51 @@ local function roll(dt)              -- the ball on its own
     end
   end
 end
+local function foul(p, o)            -- p kicked o instead of the ball
+  local fx, fz = clamp(o.x, -PX + 1, PX - 1), clamp(o.z, -PZ + 1, PZ - 1)
+  local say = "Free kick"
+  if fx * o.dir > PX - 10 and abs(fz) < 10 then say, fx, fz = "Penalty", o.dir * (PX - 8), 0 end
+  o.stun, o.down, o.vx, o.vz = 1.6, true, p.fx * 3, p.fz * 3
+  p.slide, p.stun = 0, .4
+  thump(14)
+  local mates, luck = 0, rnd()
+  for _, q in ipairs(all) do if q.t == p.t then mates = mates + 1 end end
+  local color = luck < .06 and "red" or luck < .55 and "yellow" or nil
+  if color == "yellow" and p.yellow then color = "red" S.second = true else S.second = nil end
+  if color == "red" and mates <= 4 then color = "yellow" end      -- never fewer than four
+  if not color then restart(o.t, fx, fz, say) return end
+  S.mode, S.wait, S.card, S.bad, S.fk = "card", 3.6, color, p, { o.t, fx, fz, say }
+  B.owner, B.to, B.shot, B.vx, B.vz, B.vh, B.h = nil, nil, nil, 0, 0, 0, 0
+  B.x, B.z = fx, fz
+  p.yellow = true
+  local l = S.cards[p.t] l[#l + 1] = color
+  whistle() play("ooh", .9)
+end
+local function afterCard()
+  if S.card == "red" then
+    for i = #all, 1, -1 do if all[i] == S.bad then table.remove(all, i) end end
+    if me == S.bad then me = nil end
+  end
+  S.bad = nil
+  restart(S.fk[1], S.fk[2], S.fk[3], S.fk[4])
+end
 local function tackles(dt)
   local o = B.owner
   if not o or B.prot > 0 then return end
   for _, p in ipairs(all) do
     if p.t ~= o.t and p.cd <= 0 and p.stun <= 0 and not (p.gk and abs(p.x) < PX - 11) then
-      if dist(p.x, p.z, B.x, B.z) < (p.slide > 0 and 1.7 or 1.2) then
-        local r = p.slide > 0 and 14 or p.gk and 5 or p == me and 4.5 or (p.t == 2 or S.demo) and S.lv.steal or 1.3
+      if p.slide > 0 then            -- a slide: the ball, or the man?
+        local db, dm = dist(p.x, p.z, B.x, B.z), dist(p.x, p.z, o.x, o.z)
+        if (db < 1.7 or dm < 1.1) and not p.hit then
+          p.hit = true
+          local behind = p.fx * o.fx + p.fz * o.fz > .4
+          if not o.gk and rnd() < (behind and .5 or db < dm and .05 or .22) then foul(p, o) return end
+          o.stun, o.cd = .5, .7
+          own(p, .55) p.slide = 0
+          thump(9) return
+        end
+      elseif dist(p.x, p.z, B.x, B.z) < 1.2 then
+        local r = p.gk and 5 or p == me and 3.2 or (p.t == 2 or S.demo) and S.lv.steal or 1.3
         if rnd() < r * dt then
           o.stun, o.cd = .5, .7
           own(p, .55) p.slide = 0
@@ -510,23 +623,35 @@ local function rules(dt)
   T = T + dt
   for _, p in ipairs(all) do
     p.cd, p.stun, p.try = max(0, p.cd - dt), max(0, p.stun - dt), max(0, p.try - dt)
+    if p.stun <= 0 then p.down = nil end
     if p.kick then p.kick = p.kick - dt if p.kick <= 0 then p.kick = nil end end
     if p.slide > 0 then p.slide = p.slide - dt if p.slide <= 0 then p.slide, p.stun = 0, .45 end end
   end
   B.prot = B.prot - dt
   wob, cheer = max(0, wob - dt * 1.2), max(0, cheer - dt)
   -- who do you move?
+  auto = false
   if S.demo then me = nil
   elseif S.mode == "ready" and S.taker then me = S.taker.t == 1 and S.taker or (me and not me.gk and me or near(1, B.x, B.z))
-  elseif B.owner and B.owner.t == 1 then me = B.owner
-  elseif B.to and B.to.t == 1 then me = B.to
-  else
+  elseif S.mode == "play" then
     local x, z = B.x + B.vx * .3, B.z + B.vz * .3
-    local q, d = near(1, x, z)
-    if not me or me.gk or dist(me.x, me.z, x, z) > d + (P.on and 5 or 1.5) and me.slide <= 0 then me = q end
+    if B.owner and B.owner.t == 1 then me, S.lost, S.seen = B.owner, nil, nil
+    elseif B.to and B.to.t == 1 then me, auto, S.lost = B.to, true, nil        -- you get him when the ball does
+    elseif not S.lost or not me or me.gk then me, S.lost, S.picked = near(1, x, z), true, nil
+    elseif not B.owner and not B.to and not S.picked and not P.on then         -- a loose ball: the closest one
+      local q, d = near(1, x, z)
+      if dist(me.x, me.z, x, z) > d + 1.5 and me.slide <= 0 then me = q end
+    end
   end
+  -- the booster
+  for _, p in ipairs(all) do if p.t == 1 and not S.demo and p.boost == true then p.boost = nil end end
+  if S.fast and me and not auto and S.mode == "play" then
+    me.boost = true
+    S.energy = S.energy - dt / FULL
+    if S.energy <= 0 then S.energy, S.fast = 0, false end
+  else S.fast = false S.energy = min(1, S.energy + dt / 7) end
   -- everybody runs
-  local held = me and P.on and g and now() - g.t > 100
+  local held = me and not auto and P.on and g and now() - g.t > 100
   local chase = {}
   for t = 1, 2 do
     if S.mode == "play" and not (B.owner and (B.owner.t == t or B.owner.gk)) and not (B.to and B.to.t == t) then
@@ -542,10 +667,27 @@ local function rules(dt)
   end
   for _, p in ipairs(all) do
     if S.mode == "goal" then
+      local y = S.by
+      local cz = y.z > 6 and 13 or -12
+      p.jump, p.dive = nil, nil
       if p.t == S.scored and not p.gk then
-        if p == S.by then steer(p, clamp(p.dir * (PX - 9), -30, 30), -12, 7, dt) else steer(p, S.by.x + cos(p.w) * 1.8, S.by.z + sin(p.w) * 1.8, 7.5, dt) end
-      else steer(p, p.x, p.z, 0, dt) p.dive = nil end
-    elseif S.mode == "ready" and p == S.taker and S.spot then steer(p, S.spot[1] - p.dir * .3, S.spot[2], 10, dt)
+        local cx0 = y.dir * (PX - 7)
+        local there = dist(y.x, y.z, cx0, cz) < 3
+        if p == y then
+          if S.party == 1 and not S.knees and dist(y.x, y.z, cx0, cz) < 6 then      -- slides on his knees
+            S.knees = true p.slide, p.fx, p.fz = .6, y.dir * .8, cz > 0 and .6 or -.6 p.vx, p.vz = p.fx * 9, p.fz * 9
+          elseif p.slide <= 0 then steer(p, cx0, cz, 9, dt) end
+        elseif S.party == 2 then steer(p, y.x - y.dir * (p.i - 1) * 1.5, y.z, 9.5, dt)            -- a dance in a row
+        else steer(p, y.x + cos(p.w * 1.2) * 1.5, y.z + sin(p.w * 1.2) * 1.5, 9.5, dt) end      -- everybody on top of him
+        if there and dist(p.x, p.z, y.x, y.z) < 9 and p.slide <= 0 then
+          if S.party == 2 then p.jump = abs(sin(T * 7)) * .35 p.fx, p.fz = sin(T * 3.5) > 0 and .7 or -.7, -.7
+          else p.jump = abs(sin(T * 9 + p.w)) * .55 end
+        end
+      elseif p.gk and p.t == S.scored then steer(p, p.x, p.z, 0, dt) p.jump = abs(sin(T * 8)) * .4
+      else steer(p, HOME[p.i][1] * p.dir * .8, HOME[p.i][2], 1.5, dt) end
+    elseif S.mode == "card" then
+      if p == S.bad and S.card == "red" and S.wait < 1.4 then steer(p, p.x, p.z + 9, 5, dt) else steer(p, p.x, p.z, 0, dt) end
+    elseif S.mode == "ready" and p == S.taker and S.spot then p.down = nil steer(p, S.spot[1] - p.dir * .3, S.spot[2], 10, dt)
     elseif p == me and held and S.mode == "play" then
       local x, z = un(P.x, P.y)
       x, z = clamp(x, -PX + .3, PX - .3), clamp(z, -PZ + .3, PZ - .3)
@@ -554,7 +696,13 @@ local function rules(dt)
     elseif p.gk then keeper(p, dt)
     elseif B.owner == p then
       if p == me then steer(p, p.x, p.z, 0, dt) else think(p, dt) end
-    elseif S.mode == "play" or S.spot then others(p, dt, chase)
+    elseif S.mode == "play" or S.spot then
+      others(p, dt, chase)
+      local o = B.owner              -- the computer slides in too, and gets it wrong sometimes
+      if chase[p.t] == p and p ~= me and o and not o.gk and B.prot <= 0 and p.cd <= 0 and (p.t == 2 or S.demo) then
+        local d = dist(p.x, p.z, B.x, B.z)
+        if d > 1 and d < 3 and rnd() < S.lv.slide * dt then lunge(p, B.x + o.vx * .15, B.z + o.vz * .15) end
+      end
     else steer(p, p.x, p.z, 0, dt) end
   end
   for i = 1, #all do                 -- nobody stands inside somebody else
@@ -572,6 +720,17 @@ local function rules(dt)
     p.v = v p.ph = p.ph + v * dt * 1.75
     if v > .8 and not p.dive and not p.kick then p.fx, p.fz = p.vx / v, p.vz / v end
   end
+  -- the referee keeps up with the ball, and goes to the one who gets a card
+  do
+    local x, z = B.x * .85 - 3, clamp(B.z + 6, -PZ + 2, PZ - 1)
+    if S.mode == "card" then x, z = S.bad.x - 1.9, S.bad.z if S.card == "red" and S.wait < 1.4 then x, z = R.x, R.z end end
+    steer(R, x, z, S.mode == "card" and 11 or 7, dt)
+    R.x, R.z = R.x + R.vx * dt, R.z + R.vz * dt
+    R.v = (R.vx * R.vx + R.vz * R.vz) ^ .5 R.ph = R.ph + R.v * dt * 1.75
+    if R.v > .8 then R.fx, R.fz = R.vx / R.v, R.vz / R.v end
+    R.show = S.mode == "card" and S.wait < 2.7 and S.card or nil
+    if R.show then R.fx, R.fz = .8, -.4 end
+  end
   -- the ball
   local o = B.owner
   if S.mode == "ready" then
@@ -585,9 +744,11 @@ local function rules(dt)
       if not S.spot then whistle() else
         S.taker.x, S.taker.z = S.spot[1], S.spot[2]
         for _, p in ipairs(all) do if p.t ~= S.taker.t and not p.gk and dist(p.x, p.z, B.x, B.z) < 4 then p.stun = .8 end end
+        if S.pen then for _, p in ipairs(all) do if p ~= S.taker and not p.gk and abs(p.x) > PX - 12 then p.stun = 1.2 end end end
       end
       S.mode = "play"
-      own(S.taker, 1.5) B.set = true
+      own(S.taker, 1.5) B.set, B.pen = true, S.pen
+      S.pen = nil
       S.taker.th, S.taker.stun, S.taker.fx, S.taker.fz = .5, 0, S.taker.dir * .8, S.spot and -(S.spot[2] / PZ) or 0
       S.taker, S.spot, S.say = nil, nil, nil
     end
@@ -602,11 +763,16 @@ local function rules(dt)
     tackles(dt)
   else B.set = nil roll(dt) end
   B.roll = B.roll + (abs(B.vx) + abs(B.vz)) * dt * 1.6 * (B.vx < 0 and -1 or 1)
+  if S.mode == "card" then
+    S.wait = S.wait - dt
+    if S.wait <= 0 then afterCard() end
+  end
   -- the clock
   if S.mode == "goal" then
     S.wait = S.wait - dt
     if S.wait <= 0 then
       if S.gold then finish() return end
+      S.knees = nil
       kickoff(3 - S.scored)
     end
   elseif S.mode == "play" and not S.gold then
@@ -621,7 +787,8 @@ local function rules(dt)
       else finish() return end
     end
   end
-  local want = clamp((o and B.x + o.fx * 3 or B.x + B.vx * .15), -21, 21)
+  if S.mode == "goal" and S.wait < 4.2 then o = S.by B.look = S.by.x elseif S.mode == "card" then B.look = S.bad.x else B.look = nil end
+  local want = clamp((B.look or o and B.x + o.fx * 3 or B.x + B.vx * .15), -21, 21)
   cx = cx + (want - cx) * min(1, dt * 3.2)
 end
 
@@ -737,6 +904,10 @@ local function figure(p, x, y, u, k)
   local sw = sin(p.ph) * run
   local fx, fz = p.fx, p.fz
   rrect(x - u * .55, y - u * .13, u * 1.1, u * .3, u * .15, 0, .28)
+  if p.boost and run > .5 then       -- the booster leaves a trail
+    for i = 1, 3 do line(x - fx * u * (.5 + i * .3), y - u * i * .5, x - fx * u * (1.1 + i * .35), y - u * i * .5, u * .1, AMB, .7) end
+  end
+  if p.jump then y = y - p.jump * u end
   local bob = abs(cos(p.ph)) * run * .09 * u
   local hy = y - u * .95 - bob
   for q = -1, 1, 2 do                                                -- legs
@@ -753,7 +924,11 @@ local function figure(p, x, y, u, k)
   for q = -1, 1, 2 do                                                -- arms
     local ax, ay = x + lean + q * u * .36, ty + u * .22
     local hx, h2 = ax + q * u * .14 - fx * sw * q * u * .42, ay + u * .58 - abs(sw) * u * .12
-    if arm == 1 then hx, h2 = ax + q * u * .3, ay - u * .75 end
+    if arm == 1 then hx, h2 = ax + q * u * .3, ay - u * .75
+    elseif p.show and q == 1 then
+      hx, h2 = ax + u * .12, ay - u * .95
+      rrect(hx - u * .2, h2 - u * .62, u * .42, u * .6, u * .06, p.show == "red" and 0xE5243B or 0xFFD21F)
+    end
     line(ax, ay, (ax + hx) / 2, (ay + h2) / 2, u * .22, shade) line((ax + hx) / 2, (ay + h2) / 2, hx, h2, u * .17, p.gk and WHITE or p.skin)
   end
   rrect(x - u * .33, hy - u * .22, u * .66, u * .45, u * .14, shorts)
@@ -776,11 +951,14 @@ local function ball()
   end
 end
 local order = {}
+local REF = { 0x35D0E0, nil, 0x181A22, 0x181A22 }
 local function match()
   stadium()
   goalBack(-1) goalBack(1)
   local n = 0
   for _, p in ipairs(all) do n = n + 1 order[n] = p p.hands = S.mode == "goal" and p.t == S.scored end
+  n = n + 1 order[n] = R
+  for i = n + 1, #order do order[i] = nil end
   for i = 2, n do                    -- the far ones first
     local p, j = order[i], i - 1
     while j > 0 and order[j].z < p.z do order[j + 1] = order[j] j = j - 1 end
@@ -796,12 +974,15 @@ local function match()
     if i <= n then
       local x, y, u = pr(p.x, p.z) u = u * BIG
       if x > -60 and x < 860 then
-        if p == me and S.mode ~= "goal" then
+        if p == me and S.mode ~= "goal" and S.mode ~= "card" then
           rrect(x - u * .85, y - u * .3, u * 1.7, u * .62, u * .31, AMB, .75) rrect(x - u * .66, y - u * .21, u * 1.32, u * .44, u * .22, G1)
         end
-        figure(p, x, y, u, S.kit[p.t])
-        if p == me and S.mode ~= "goal" then
-          local t = y - u * 2.95 - abs(sin(T * 4)) * 4 tri(x - 9, t - 11, x + 9, t - 11, x, t, AMB)
+        figure(p, x, y, u, p == R and REF or S.kit[p.t])
+        if S.mode == "card" and p == S.bad then local w = textw(p.short, 17) + 18 rrect(x - w / 2, y + 8, w, 23, 11, 0x0B1220) mid(p.short, x, y + 19, 17, WHITE) end
+        if p == me and S.mode ~= "goal" and S.mode ~= "card" then
+          local t = y - u * 2.95 - abs(sin(T * 4)) * 4 tri(x - 9, t - 11, x + 9, t - 11, x, t, auto and WHITE or AMB)
+          local w = textw(p.short, 15) + 14
+          t = max(100, t - 24) rrect(x - w / 2, t - 10, w, 20, 10, 0x0B1220) mid(p.short, x, t, 15, auto and WHITE or AMB)
         end
       end
     end
@@ -835,6 +1016,9 @@ local function board()               -- the score at the top
   local m = S.gold and "Golden goal" or min(90, floor(S.clock / HALF * 45) + 1) .. "'"
   local w = textw(m, 17) + 26
   rrect(400 - w / 2, 63, w, 24, 12, 0x0B1220) mid(m, 400, 75, 17, WHITE)
+  for t = 1, 2 do for i, c in ipairs(S.cards[t]) do           -- the cards so far
+    rrect(t == 1 and 236 + i * 13 or 552 - i * 13, 64, 10, 14, 2, c == "red" and 0xE5243B or 0xFFD21F)
+  end end
   if S.cup then rrect(664, 12, 124, 30, 15, 0x0B1220) mid(ROUNDS[S.cup], 726, 27, 15, AMB) end
 end
 local function banner(s, size, c, y)
@@ -844,9 +1028,25 @@ end
 local function hint()
   if seen > 2 or S.half > 1 or S.mode ~= "play" or not me then return end
   local s
-  if B.owner == me then s = B.x > 8 and "Flick at the goal to shoot" or "Tap a team-mate to pass, hold to run"
-  elseif B.owner and B.owner.t == 2 then s = "Hold to run at the ball, tap to slide in" end
-  if s then local w = textw(s, 20) + 44 rrect(400 - w / 2, 440, w, 34, 17, 0x0B1220) mid(s, 400, 457, 20, WHITE) end
+  if B.owner == me then s = B.x > 8 and "Press SHOOT, or flick at the goal" or "Hold the grass to run, PASS to a friend"
+  elseif B.owner and B.owner.t == 2 then s = "SWITCH your player, then TACKLE" end
+  if s then local w = textw(s, 20) + 44 rrect(260 - w / 2, 440, w, 34, 17, 0x0B1220) mid(s, 260, 457, 20, WHITE) end
+end
+local function buttons(dt)
+  local mine = B.owner and B.owner.t == 1 or auto or S.mode == "ready" and S.taker and S.taker.t == 1
+  local w = { mine and "PASS" or "SWITCH", mine and "SHOOT" or "TACKLE", "BOOST" }
+  local c = { BLU, mine and GRN or COR, AMB }
+  for i = 1, 3 do
+    local b = BUT[i]
+    lit[i] = max(0, lit[i] - dt)
+    local off = i < 3 and auto or i == 3 and S.energy < .2 and not S.fast
+    circle(b[1], b[2], b[3] + 3, lit[i] > 0 and WHITE or 0x0B1220)
+    circle(b[1], b[2], b[3], off and 0x3A4458 or c[i])
+    mid(w[i], b[1], b[2] - (i == 3 and 7 or 0), 17, (off or i == 1) and WHITE or INK)
+  end
+  local b = BUT[3]                   -- how much boost is left
+  rrect(b[1] - 28, b[2] + 9, 56, 10, 5, 0x0B1220)
+  if S.energy > .08 then rrect(b[1] - 26, b[2] + 11, 52 * S.energy, 6, 3, S.fast and WHITE or 0x5FE08A) end
 end
 local function start_match(cup)
   screen = "match"
@@ -907,8 +1107,8 @@ local function menu(dt)
   for i = 1, 3 do
     if button(424 + (i - 1) * 113, 332, 106, 48, LEVELS[i].n, i == level and TXT or LINE, i == level and ROW or TXT, 20, 18) then level = i tone(500, 650, 50, 0, .2) store() end
   end
-  mid("Hold: run.  Tap: pass, or slide in.", 590, 408, 17, TX2)
-  mid("Flick: shoot.", 590, 434, 17, TX2)
+  mid("Hold the grass to run. Buttons:", 590, 408, 17, TX2)
+  mid("pass, shoot, switch, tackle, boost.", 590, 434, 17, TX2)
 end
 
 -- 12. EVERY PICTURE -------------------------------------------------
@@ -946,15 +1146,23 @@ function Frame(dt)
   end
   board()
   if S.mode == "goal" then
-    local k = min(1, (3.1 - S.wait) * 5)
+    local k = min(1, (5.2 - S.wait) * 5)
     rrect(400 - 300 * k, 90, 600 * k, 66, 24, S.scored == 1 and AMB or 0x0B1220)
     if k == 1 then
       local c = S.scored == 1 and INK or WHITE
       mid("GOAL!", 220, 123, 48, c)
-      mid(S.og and "Own goal" or TEAMS[S.id[S.scored]][1] .. ", number " .. ({ 1, 4, 5, 8, 9, 10 })[S.by.i], 500, 123, 22, c)
+      mid((S.og and "Own goal" or S.by.name) .. "  " .. S.when, 500, 123, 22, c)
     end
-  elseif S.say then banner(S.say, 33, S.say == "Next goal wins" and AMB or WHITE, 200) end
+  elseif S.mode == "card" then
+    if S.wait < 2.7 then
+      rrect(100, 90, 600, 66, 24, 0x0B1220)
+      rrect(128, 101, 30, 44, 5, S.card == "red" and 0xE5243B or 0xFFD21F)
+      mid(S.card == "red" and (S.second and "Second yellow: off!" or "Red card: off!") or "Yellow card", 300, 123, 24, WHITE)
+      mid(S.bad.name, 560, 123, 22, AMB)
+    else banner("Foul!", 33, WHITE, 123) end
+  elseif S.say then banner(S.say, 33, S.say == "Next goal wins" and AMB or WHITE, 118) end
   hint()
+  if S.mode == "play" or S.mode == "ready" then buttons(dt) end
   sparks(dt)
 end
 function Back()                      -- from a match to the menu, from the menu out
