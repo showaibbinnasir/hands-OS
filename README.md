@@ -133,7 +133,7 @@ function Move(px, py) x, y = px, py end
 
 **What the store asks for:** it survives two and a half minutes of random tapping in dark and light mode, Back always leaves it, at least 15 pictures a second, less than 5 MB of memory and 2 MB in size, a name, a short line, a description, a logo and two screenshots. Only publish what you made or may share. handsDeveloper checks this, and GitHub checks it again.
 
-Apps from other people arrive here as a pull request and appear in the store when it is accepted. All functions are in the [guide](developer/templates/GUIDE.md).
+Apps from other people arrive as a request. The owner of the store gets a notification, plays the app on the Requests page of handsDeveloper and accepts or declines it there. The maker sees Pending until then. All functions are in the [guide](developer/templates/GUIDE.md).
 
 ### Videos
 

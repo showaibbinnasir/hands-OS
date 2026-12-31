@@ -1,11 +1,12 @@
 // handsDeveloper: the window, the files on this computer, GitHub, and updating itself.
-const { app, BrowserWindow, dialog, ipcMain, protocol, net, powerSaveBlocker, safeStorage, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray, protocol, net, powerSaveBlocker, safeStorage, shell } = require('electron')
 const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url'), { spawn } = require('child_process'), gh = require('./github.js'), sh = require('./share.js'), cv = require('./convert.js')
-const { unzipSync } = require('fflate'); let win, state, watcher
+const { unzipSync } = require('fflate'); let win, state, watcher, tray, leaving = false
 const TEST = process.env.HANDS_TEST, HOME = () => TEST ? path.join(TEST, 'projects') : path.join(app.getPath('documents'), 'handsDeveloper'), STATE = () => path.join(app.getPath('userData'), 'state.json')
 if (TEST) app.setPath('userData', path.join(TEST, 'data'))
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
-if (!app.requestSingleInstanceLock()) app.quit(); else app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+if (!app.requestSingleInstanceLock()) app.quit(); else app.on('second-instance', () => front())
+const front = () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus() }
 const load = () => { try { state = JSON.parse(fs.readFileSync(STATE(), 'utf8')) } catch { state = {} } state.projects ||= [] }, save = () => { fs.mkdirSync(path.dirname(STATE()), { recursive: true }); fs.writeFileSync(STATE() + '.new', JSON.stringify(state)); fs.renameSync(STATE() + '.new', STATE()) }
 const token = () => { try { return state.token ? safeStorage.decryptString(Buffer.from(state.token, 'base64')) : null } catch { return null } }
 const send = (c, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(c, ...a) }
@@ -68,9 +69,32 @@ async function shareSend(address) {
   } catch (e) { return { error: e.message, saved: e.saved || 0 } } finally { clearTimeout(late); job = null; powerSaveBlocker.stop(awake); fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }, () => { }) }
 }
 
+/* ---- requests: new ones are told to the owner, and the answer to the one who asked ---- */
+let req = { owner: false, list: [], mine: [] }, looking = null, looked = 0
+const isOwner = () => !!token() && state.user?.login?.toLowerCase() === gh.OWNER.toLowerCase()
+function tell(title, body, ...to) { if (!Notification.isSupported()) return; const n = new Notification({ title, body, icon: path.join(__dirname, 'build/icon.png') }); n.on('click', () => { front(); send('goto', ...to) }); n.show(); tell.kept = [n, ...(tell.kept || [])].slice(0, 8); if (win && !win.isFocused()) win.flashFrame(true) }
+async function lookNow() {
+  const t = token(), login = state.user?.login; if (!t || !login) { req = { owner: false, list: [], mine: [] }; return req }
+  if (isOwner()) {
+    const list = await gh.waiting(t), seen = state.seen || {}, fresh = list.filter(r => seen[r.number] !== r.sha); if (token() !== t) return req; req = { owner: true, list, mine: [] }; state.seen = Object.fromEntries(list.map(r => [r.number, r.sha])); if (fresh.length) save()
+    if (fresh.length === 1) { const r = fresh[0]; tell(seen[r.number] ? `${r.name} was sent again` : `${r.name} wants to be in the App Store`, `${r.login} is waiting for your answer. Click to look at it.`, 'requests', r.number) } else if (fresh.length) tell(`${fresh.length} apps want to be in the App Store`, 'They are waiting for your answer.', 'requests')
+  } else {
+    const list = await gh.mine(t, login), was = state.asked || {}, now = {}; if (token() !== t) return req
+    for (const r of list) { const old = was[r.number]; now[r.number] = { state: r.state, why: old?.why }; if (r.state === 'closed' && old?.why === undefined) now[r.number].why = r.why = await gh.reason(t, r.number).catch(() => ''); r.why = now[r.number].why; if (old?.state !== 'open' || r.state === 'open') continue; if (r.state === 'merged') tell(`${r.name} was accepted`, 'It is on its way to the App Store. Boards see it in a few minutes.', 'make'); else if (!old.back) tell(`${r.name} was not accepted`, r.why || 'Open handsDeveloper to change it and send it again.', 'make') }
+    const same = JSON.stringify(was) === JSON.stringify(now); state.asked = now; if (!same) save(); req = { owner: false, list: [], mine: list }
+  } looked = Date.now(); return req
+}
+const look = () => looking ||= lookNow().then(r => { send('requests', r); return r }).finally(() => { looking = null })
+/* Only if the owner wants it: closing the window leaves a small icon next to the clock, so requests are still told */
+function setTray() {
+  const on = !!state.tray && isOwner(); if (!on) { tray?.destroy(); tray = null; return } if (tray) return
+  tray = new Tray(require('electron').nativeImage.createFromPath(path.join(__dirname, 'build/icon.png')).resize({ width: 32, height: 32 })); tray.setToolTip('handsDeveloper'); tray.on('click', front); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open handsDeveloper', click: front }, { label: 'Quit', click: () => { leaving = true; app.quit() } }]))
+}
+app.on('before-quit', () => { leaving = true })
+
 /* ---- what the window may ask for ---- */
 const DO = {
-  boot: () => ({ version: app.getVersion(), signedIn: !!token(), user: state.user || null, maker: state.maker || '', home: HOME(), update: up }),
+  boot: () => ({ version: app.getVersion(), signedIn: !!token(), user: state.user || null, maker: state.maker || '', home: HOME(), update: up, req, tray: !!state.tray }),
   projects: () => state.projects.filter(p => fs.existsSync(path.join(p.path, 'main.lua'))).slice(0, 60).map(p => { const r = f => { try { return new Uint8Array(fs.readFileSync(path.join(p.path, f))) } catch { return null } }; return { path: p.path, at: p.at, folder: path.basename(p.path), info: r('app.txt'), icon: r('icon.png'), published: p.published || null } }),
   open: p => { known(p); if (!fs.existsSync(path.join(p, 'main.lua'))) throw Error('The project\'s folder is gone.'); state.projects.find(x => x.path === p).at = Date.now(); save(); watch(p); return readFolder(p) },
   read: p => readFolder(known(p)), close: () => watch(null),
@@ -83,22 +107,28 @@ const DO = {
   folder: p => shell.openPath(known(p)), code: p => { known(p); const c = spawn('code', ['.'], { cwd: p, shell: true, detached: true, stdio: 'ignore', windowsHide: true }); return new Promise(r => { c.on('error', () => r(false)); c.on('exit', x => { if (x) shell.openPath(path.join(p, 'main.lua')); r(!x) }); setTimeout(() => r(true), 4000) }) },
   guide: () => fs.readFileSync(path.join(__dirname, 'templates/GUIDE.md'), 'utf8'), maker: m => { state.maker = String(m).slice(0, 40); save() },
   link: u => { if (/^https:\/\/(github\.com|phosphoricons\.com|showaibbinnasir\.github\.io)\//.test(u)) shell.openExternal(u) },
-  signin: async t => { t = String(t).trim(); if (!/^(gh[pousr]_|github_pat_)\w{20,}$/.test(t)) throw Error('That doesn\'t look like a GitHub key. It starts with ghp_'); const u = await gh.me(t); if (!safeStorage.isEncryptionAvailable()) throw Error('Windows can\'t keep the key safe on this account.'); state.token = safeStorage.encryptString(t).toString('base64'); state.user = u; save(); return u },
-  signout: () => { delete state.token; delete state.user; save() },
+  signin: async t => { t = String(t).trim(); if (!/^(gh[pousr]_|github_pat_)\w{20,}$/.test(t)) throw Error('That doesn\'t look like a GitHub key. It starts with ghp_'); const u = await gh.me(t); if (!safeStorage.isEncryptionAvailable()) throw Error('Windows can\'t keep the key safe on this account.'); state.token = safeStorage.encryptString(t).toString('base64'); state.user = u; delete state.seen; delete state.asked; save(); setTray(); look().catch(() => { }); return u },
+  signout: () => { delete state.token; delete state.user; delete state.seen; delete state.asked; save(); setTray(); req = { owner: false, list: [], mine: [] }; send('requests', req) },
+  requests: () => look(), request: n => gh.request(token(), +n), accept: async (n, sha) => { await gh.accept(token(), +n, String(sha)); look().catch(() => { }) }, decline: async (n, why) => { await gh.decline(token(), +n, String(why || '').trim().slice(0, 600)); look().catch(() => { }) },
+  takeBack: async n => { await gh.takeBack(token(), +n); if (state.asked?.[n]) state.asked[n].back = true; await look().catch(() => { }) }, tray: on => { state.tray = !!on; save(); setTray() },
   catalog: async () => { try { const c = await gh.catalog(token()); state.catalog = { index: c.index, icons: c.icons.toString('base64') }; save(); return { index: c.index, icons: new Uint8Array(c.icons) } } catch (e) { if (state.catalog) return { index: state.catalog.index, icons: new Uint8Array(Buffer.from(state.catalog.icons, 'base64')), old: e.message }; throw e } },
   shot: async f => { if (!/^[a-z0-9]+-\d\.jpg$/.test(f)) return null; const r = await fetch(gh.RAW + 'shots/' + f, { signal: AbortSignal.timeout(20000) }); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null },
-  publish: async (p, id, files, message) => { const t = token(); if (!t) throw Error('Sign in with GitHub first.'); const r = await gh.publish(t, id, files, message, (s, k) => send('publishing', s, k)); state.projects.find(x => x.path === known(p)).published = { ...r, at: Date.now(), message }; save(); return r },
+  publish: async (p, id, files, message) => { const t = token(); if (!t) throw Error('Sign in with GitHub first.'); const r = await gh.publish(t, id, files, message, (s, k) => send('publishing', s, k)); state.projects.find(x => x.path === known(p)).published = { ...r, at: Date.now(), message }; save(); look().catch(() => { }); return r },
   shareLook: on => on ? boards.start() : boards.stop(), shareAt: a => boards.at(String(a).trim()), shareAdd, shareSend, shareStop: () => job?.stop(),
   shareDrop: i => { i < 0 ? toSend = [] : toSend.splice(i, 1); return shown() },
   sharePick: async folder => { const r = await dialog.showOpenDialog(win, { properties: [folder ? 'openDirectory' : 'openFile', 'multiSelections'], title: folder ? 'Choose folders to send' : 'Choose files to send' }); return r.canceled ? null : shareAdd(r.filePaths) },
-  status: (sha, n) => gh.status(token(), sha, n), update: () => checkUpdate('user'), restart: () => updater?.quitAndInstall(false, true)
+  status: (sha, n) => gh.status(token(), sha, n), update: () => checkUpdate('user'), restart: () => { leaving = true; updater?.quitAndInstall(false, true) }
 }
 for (const c in DO) ipcMain.handle(c, async (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://hands/')) return { __error: 'no' }; try { return await DO[c](...a) } catch (x) { return { __error: x.message || String(x) } } })
 
+app.setAppUserModelId('com.handsos.developer')         // so Windows shows notifications under our name
 app.whenReady().then(() => {
   load(); protocol.handle('app', q => { const f = path.join(__dirname, decodeURIComponent(new URL(q.url).pathname)); if (![path.join(__dirname, 'ui'), path.join(__dirname, 'core')].some(d => f.startsWith(d + path.sep))) return new Response('', { status: 404 }); return net.fetch(pathToFileURL(f).toString()) })
   win = new BrowserWindow({ width: 1320, height: 860, minWidth: 1100, minHeight: 720, backgroundColor: '#090D18', autoHideMenuBar: true, title: 'handsDeveloper', icon: path.join(__dirname, 'build/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, backgroundThrottling: false } })
   win.removeMenu(); win.webContents.setWindowOpenHandler(({ url }) => { DO.link(url); return { action: 'deny' } }); win.webContents.on('will-navigate', e => e.preventDefault()); win.loadURL('app://hands/ui/index.html')
+  win.on('close', e => { if (leaving || !tray) return; e.preventDefault(); win.hide(); if (!state.trayTold) { state.trayTold = true; save(); tell('Still watching for requests', 'handsDeveloper stays next to the clock. Right-click it there to quit.', 'requests') } }); setTray()
+  win.on('focus', () => { win.flashFrame(false); if (looked && Date.now() - looked > 15000) look().catch(() => { }) })
+  if (!TEST || process.env.HANDS_LOOK) { setTimeout(() => look().catch(() => { }), 2500); setInterval(() => look().catch(() => { }), +process.env.HANDS_LOOK || 60e3) }
   if (!TEST) { setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 3 * 3600e3) }
 })
 /* GitHub starts the finished program once with this set, before it may be released: it has to open the store, make an app and pass its checks */

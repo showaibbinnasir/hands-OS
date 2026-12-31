@@ -1,3 +1,9 @@
+## 1.5.0
+- Requests, for the owner of the store: everyone's apps arrive on a new page. Play the app, read its code, see its checks, then accept or decline it with a message. No need to open GitHub.
+- Notifications: the owner hears about a new request, and the maker about the answer. The owner can let handsDeveloper keep watching after the window is closed.
+- Sending an app without write access now shows Pending until the owner has answered. Before, it said that the check had failed, although GitHub had only held it back.
+- Sending a newer version takes the place of the one that waits, instead of making a second request. A request can also be taken back.
+
 ## 1.4.0
 - Apps can play recordings: put an MP3 or WAV into the folder, then `sound`, `playsound`, `stopsound` and `soundpos`. They need hands OS 1.10.0 on the board. On an older board `sound` is `nil`, so an app can ask first.
 
