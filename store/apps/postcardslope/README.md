@@ -4,15 +4,16 @@ Ride the mail downhill through five places
 
 ## About
 
-A one-button ride with real slope physics. Jump, turn backflips, grind wires and rooftops, and leap over chasms in slow motion as the camera swings round to your face. Scotland, the Alps, London, Chittagong and New York, by day, night, snow and storm. 180 goals, six riders, a wingsuit and a calm Zen ride.
+A one-button ride with real slope physics. Jump high, turn backflips, land clean for a boost and leap over cracked ice in slow motion. Dodge the animals, grab coins, grind lantern wires and roofs. Scotland, the Alps, London, Chittagong and New York, by day, night, snow and storm. 180 goals and a wingsuit.
 
 ## How to play
 
-- Tap to jump. Hold in the air to turn a backflip, let go to land.
-- Land on wires and roofs to grind. Tricks in a row multiply.
-- Red flags mean a chasm: jump at the edge.
+- Tap to jump. Hold in the air to turn a backflip, let go to land on the board.
+- Land clean for a boost. Land crooked, hit an obstacle or miss a chasm and it is game over.
+- Red lights mean a chasm: jump at the edge.
+- Animals slow you down and shake out coins. Two bumps in a row knock you over.
 - Tricks fill Flow. With a wingsuit from the depot and full Flow, tap in the air to glide.
-- Pause for Photo mode: drag to look around, change the time and the weather.
+- Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.0
+**Version:** 1.1
 **Kind:** game
