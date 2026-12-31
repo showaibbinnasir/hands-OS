@@ -9,11 +9,11 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 ## How to play
 
 - Tap to jump. Hold in the air to turn a backflip, let go to land on the board.
-- Land clean for a boost. Land crooked, hit an obstacle or miss a chasm and it is game over.
+- A clean landing after a big jump gives a boost. Land crooked, hit an obstacle or miss a chasm and it is game over.
 - Red lights mean a chasm: jump at the edge.
 - Animals slow you down and shake out coins. Two bumps in a row knock you over.
 - Tricks fill Flow. With a wingsuit from the depot and full Flow, tap in the air to glide.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.1
+**Version:** 1.2
 **Kind:** game
