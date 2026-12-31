@@ -108,6 +108,8 @@ lv_obj_t *spinner(lv_obj_t *p, int s);
 void store_ui_tick(void);
 const lv_image_dsc_t *store_card(int i);        // small picture of installed app i
 void app_open(const char *path, int vol, const char *name);      // hands the screen to an installed app
+void home_updates(int n);               // the number on the App Store's tile
+void store_home(char *b, size_t n);
 void home_games(void);                  // what is installed has changed
 
 /* art */

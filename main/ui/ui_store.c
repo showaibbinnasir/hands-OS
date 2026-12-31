@@ -3,6 +3,7 @@
 #include "../apps/store.h"
 #include "../files/files.h"
 #include "../games.h"
+#include "../video/video.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -117,6 +118,29 @@ static void button(lv_obj_t *p, int x, int y, int w, int h, const char *id, int 
     b->bar = box(b->o, 0, 0, 0, h); bg(b->bar, BLU, h / 2); b->l = txt(b->o, "", fit(font, true), INK); lv_obj_center(b->l); lv_obj_set_ext_click_area(b->o, 8); tap(b->o, act_cb, b); btn_draw(b);
 }
 
+/* ============================================================== updates */
+static char all_id[INST_MAX][APP_ID]; static int all_n, all_k;       // "Update all": one after the other
+static int updates(const cat_t **one) { int n = 0; for (int i = 0; i < st_ninst; i++) { const cat_t *c = store_newer(st_inst + i); if (c && !store_job(c->i.id)) { if (!n && one) *one = c; n++; } } return n; }
+static void all_go(void *u) { (void)u; if (all_k < all_n) return; all_n = all_k = 0; for (int i = 0; i < st_ninst; i++) { const cat_t *c = store_newer(st_inst + i); if (c && !store_job(c->i.id)) strcpy(all_id[all_n++], c->i.id); } }
+static void all_cb(lv_event_t *e) { (void)e; lv_async_call(all_go, NULL); }
+static void all_tick(void)
+{
+    if (all_k >= all_n || dialog_any()) return;
+    const inst_t *i = store_find(all_id[all_k]); const cat_t *c = i ? store_newer(i) : NULL; if (!c || store_job(c->i.id)) { all_k++; return; }
+    for (int k = 0; k < JOBS; k++) if (st_job[k].state != J_FREE && st_job[k].state != J_DONE) return;
+    begin(c, i->vol, true); all_k++;
+}
+static void redo_top(void *u);
+static void mine_cb(lv_event_t *e) { (void)e; if (view == 3) return; view = 3; lv_async_call(redo_top, NULL); }
+static void band(lv_obj_t *b)
+{
+    const cat_t *c = NULL; int n = updates(&c); if (!n) return;
+    char s[60], t[60]; if (n == 1) { snprintf(s, sizeof s, "Update for %s", c->i.name); snprintf(t, sizeof t, "Version %s is in the store", c->i.ver); } else { snprintf(s, sizeof s, "%d updates are ready", n); snprintf(t, sizeof t, "New versions of your apps"); }
+    lv_obj_t *q = box(b, 0, 0, CW_, 84); bg(q, BLU, 26); tap(q, mine_cb, NULL); dot(q, 46, 42, 58, shade(BLU, 0xFFFFFF, 90), 255); mark(q, 46, 42, IC_ARROWS_CLOCKWISE, &ic32, INK);
+    const lv_font_t *f1 = fit(F_BODY, true), *f2 = fit(F_CAP, false); int y = (84 - lv_font_get_line_height(f1) - lv_font_get_line_height(f2)) / 2, w = n == 1 ? 120 : 160; lab(q, 88, y, CW_ - 88 - w - 32, s, f1, INK); lab(q, 88, y + lv_font_get_line_height(f1), CW_ - 88 - w - 32, t, f2, INK);
+    lv_obj_t *g = box(q, CW_ - w - 17, 17, w, 50); bg(g, INK, 25); lv_obj_set_style_bg_color(g, COL(shade(INK, 0xFFFFFF, 45)), LV_STATE_PRESSED); lv_obj_t *l = txt(g, n == 1 ? "Update" : "Update all", fit(F_BODY, true), 0xFFFFFF); lv_obj_center(l); lv_obj_set_ext_click_area(g, 8); tap(g, all_cb, NULL);
+}
+
 /* ============================================================ the store */
 static void detail_cb(lv_event_t *e) { snprintf(cur, sizeof cur, "%s", st_cat[(intptr_t)lv_event_get_user_data(e)].i.id); const cat_t *c = cat_of(cur); store_want_shots(c); page_open(&PG_STORE_APP); }
 static void redo(void *u) { (void)u; page_rebuild(); }
@@ -134,6 +158,7 @@ static void rail(lv_obj_t *b)
     for (int k = 0; k < 4; k++) {
         lv_obj_t *o = box(lv_obj_get_parent(b), 18, 98 + k * 92, 84, 88); tap(o, rail_cb, (void *)(intptr_t)k); lv_obj_t *d = dot(o, 42, 30, 52, k == view ? AMB : T.row, 255); lv_obj_set_style_bg_color(o, COL(T.row), LV_STATE_PRESSED); lv_obj_set_style_radius(o, 22, 0); lv_obj_set_style_bg_opa(o, 255, LV_STATE_PRESSED);
         lv_obj_t *l = txt(d, R[k].i, &ic24, k == view ? INK : T.text); lv_obj_center(l); l = txt(o, R[k].n, &fs_15, k == view ? T.text : T.text2); lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 62);
+        int u = k == 3 ? updates(NULL) : 0; if (u) { char s[8]; snprintf(s, sizeof s, "%d", u); lv_obj_t *r = dot(o, 64, 13, 26, CORAL, 255); l = txt(r, s, &fs_15, INK); lv_obj_center(l); }
     }
     lv_obj_set_style_pad_left(b, 116, 0); lv_obj_set_style_pad_right(b, 28, 0);
 }
@@ -164,7 +189,7 @@ static void shelf(lv_obj_t *b, const char *name, bool game)
 static void b_store(lv_obj_t *b)
 {
     nbt = 0; drawn = st_rev; hero_ = NULL; rail(b);
-    if (!visit) { visit = true; store_refresh(st_state != ST_READY); }
+    if (!visit) { visit = true; store_refresh(false); }
     if (view == 3) { list_mine(b); return; }
     if (!st_ncat) {
         if (st_state == ST_LOADING || st_state == ST_NONE) { lv_obj_t *f = box(b, 0, 0, CW_, 330); lv_obj_t *s = spinner(f, 54); lv_obj_align(s, LV_ALIGN_CENTER, 0, -24); lv_obj_t *l = txt(f, "Opening the store", fnt(F_BODY, false), T.text2); lv_obj_align(l, LV_ALIGN_CENTER, 0, 40); return; }
@@ -172,7 +197,7 @@ static void b_store(lv_obj_t *b)
         lab(f, 32, 40, 380, off ? "No internet" : "Can't reach the store", fit(F_HEAD, true), INK); lv_obj_t *l = txt(f, off ? "Connect to Wi-Fi to see all the apps. What you installed still works. It is in My apps." : "GitHub didn't answer. Check the internet connection and try again.", fit(F_BODY, false), INK); lv_obj_set_pos(l, 32, 96); lv_obj_set_width(l, 340);
         wide(f, 32, 264, 160, "Try again", INK, 0xFFFFFF, again_cb); if (off) wide(f, 204, 264, 130, "Wi-Fi", CRM, INK, wifi_cb); return;
     }
-    if (!view) { hero_ = box(b, 0, 0, CW_, 210); hero_fill(); shelf(b, "Games", true); shelf(b, "Tools", false); return; }
+    if (!view) { band(b); hero_ = box(b, 0, 0, CW_, 210); hero_fill(); shelf(b, "Games", true); shelf(b, "Tools", false); return; }
     int n = 0; lv_obj_t *r = NULL; for (int k = 0; k < st_ncat; k++) if (st_cat[k].i.game == (view == 1)) { if (n % 4 == 0) r = box(b, 0, 0, CW_, TH); tile(r, n % 4 * (TW + 10), 0, k); n++; }
 }
 static void t_store(void);
@@ -195,7 +220,7 @@ static void b_app(lv_obj_t *b)
     const app_info_t *i = &c->i; const inst_t *in = store_find(cur); lv_obj_t *h = box(b, 0, 0, MW, 176); bg(h, i->c1, 30); lv_obj_set_style_clip_corner(h, true, 0); dot(h, 92, 88, 236, shade(i->c1, 0xFFFFFF, 60), 255); dot(h, 92, 88, 148, shade(i->c1, 0xFFFFFF, 130), 255); dot(h, 704, 168, 90, shade(i->c1, INK, 40), 255); picture(h, 44, 40, 96, d_cat + (c - st_cat), i);
     lab(h, 232, 20, 480, i->name, fit(F_BIG, true), INK); lab(h, 234, 72, 480, i->line, fit(F_BODY, false), INK); button(h, 232, 108, 180, 52, i->id, F_BODY);
     if (in) { lv_obj_t *o = box(h, 424, 108, 52, 52); bg(o, INK, 26); lv_obj_t *l = txt(o, IC_TRASH, &ic24, 0xFFFFFF); lv_obj_center(l); lv_obj_set_style_bg_color(o, COL(CORAL), LV_STATE_PRESSED); tap(o, rm_cb, NULL); }
-    lv_obj_t *f = box(b, 0, 0, MW, 72); char s[20]; size_str(s, sizeof s, c->size); fact(f, 0, 180, "Kind", i->game ? "Game" : "Tool"); fact(f, 188, 180, "Size", s); fact(f, 376, 180, "Version", i->ver); fact(f, 564, 180, "Installed on", in ? in->vol == VOL_CARD ? "Memory card" : "Board" : "Not yet");
+    lv_obj_t *f = box(b, 0, 0, MW, 72); char s[20]; size_str(s, sizeof s, c->size); fact(f, 0, 180, "Kind", i->game ? "Game" : "Tool"); fact(f, 188, 180, "Size", s); char ve[28]; const cat_t *nw = in ? store_newer(in) : NULL; if (nw) snprintf(ve, sizeof ve, "%s to %s", in->i.ver, nw->i.ver); else snprintf(ve, sizeof ve, "%s", i->ver); fact(f, 376, 180, nw ? "Update" : "Version", ve); fact(f, 564, 180, "Installed on", in ? in->vol == VOL_CARD ? "Memory card" : "Board" : "Not yet");
     if (c->shots) { lv_obj_t *r = box(b, 0, 0, MW, 220); for (int k = 0; k < 2 && k < c->shots; k++) { lv_obj_t *o = box(r, k * 376, 0, 368, 220); bg(o, T.row, 22); lv_obj_set_style_clip_corner(o, true, 0); if (d_shot[k].header.magic) { lv_obj_t *m = lv_image_create(o); lv_image_set_src(m, d_shot + k); lv_image_set_scale(m, 197); lv_obj_center(m); } else { lv_obj_t *w = spinner(o, 34); lv_obj_center(w); } } }
     lv_obj_t *l = txt(b, c->about, fit(F_BODY, false), T.text); lv_obj_set_width(l, MW - 24); lv_obj_set_style_pad_top(l, 6, 0); char m[60]; snprintf(m, sizeof m, "Made by %s", i->maker); l = txt(b, m, fnt(F_CAP, false), T.text2); lv_obj_set_width(l, MW - 24);
 }
@@ -203,7 +228,6 @@ static void c_app(void) { for (int i = 0; i < 2; i++) d_shot[i].header.magic = 0
 static const char *n_app(void) { const cat_t *c = cat_of(cur); return c ? c->i.name : "App"; }
 
 /* ============================================================== my apps */
-static void go_cb(lv_event_t *e) { open_app(st_inst[(intptr_t)lv_event_get_user_data(e)].i.id); }
 static void del_cb(lv_event_t *e) { rm_ask(st_inst[(intptr_t)lv_event_get_user_data(e)].i.id); }
 static void list_mine(lv_obj_t *b)
 {
@@ -213,11 +237,13 @@ static void list_mine(lv_obj_t *b)
         size_str(a, sizeof a, o.free); if (!o.ready) snprintf(s, sizeof s, "%s", o.problem ? "Not FAT32" : "No card in"); else if (o.measured) snprintf(s, sizeof s, "%d %s, %s free", n, n == 1 ? "app" : "apps", a); else snprintf(s, sizeof s, "%d %s", n, n == 1 ? "app" : "apps");
         const lv_font_t *f1 = fit(F_BODY, true), *f2 = fit(F_CAP, false); int y = (84 - lv_font_get_line_height(f1) - lv_font_get_line_height(f2)) / 2; lab(q, 88, y, 228, v ? "Memory card" : "Board", f1, INK); lab(q, 88, y + lv_font_get_line_height(f1), 228, s, f2, INK);
     }
-    for (int i = 0; i < st_ninst; i++) {
-        const inst_t *t = st_inst + i; char s[60], z[16]; size_str(z, sizeof z, t->size); snprintf(s, sizeof s, "%s on the %s", z, t->vol == VOL_CARD ? "memory card" : "board"); lv_obj_t *o = box(b, 0, 0, CW_, 88); bg(o, T.row, 26); picture(o, 14, 12, 64, d_inst + i, &t->i);
+    band(b);
+    for (int k = 0; k < st_ninst * 2; k++) {                // the ones with an update come first
+        int i = k % st_ninst; const inst_t *t = st_inst + i; const cat_t *nw = store_newer(t); if ((nw ? 0 : 1) != k / st_ninst) continue;
+        char s[70], z[16]; size_str(z, sizeof z, t->size); const char *on = t->vol == VOL_CARD ? "memory card" : "board"; if (nw) snprintf(s, sizeof s, "Version %s to %s, on the %s", t->i.ver, nw->i.ver, on); else snprintf(s, sizeof s, "Version %s, %s on the %s", t->i.ver, z, on); lv_obj_t *o = box(b, 0, 0, CW_, 88); bg(o, T.row, 26); picture(o, 14, 12, 64, d_inst + i, &t->i);
         const lv_font_t *f1 = fit(F_BODY, true), *f2 = fit(F_CAP, false); int y = (88 - lv_font_get_line_height(f1) - lv_font_get_line_height(f2)) / 2; lab(o, 94, y, 330, t->i.name, f1, T.text); lab(o, 94, y + lv_font_get_line_height(f1), 330, s, f2, T.text2);
-        lv_obj_t *g = box(o, 462, 19, 116, 50); bg(g, GREEN, 25); lv_obj_set_style_bg_color(g, COL(shade(GREEN, INK, 45)), LV_STATE_PRESSED); lv_obj_t *l = txt(g, "Open", fit(F_BODY, true), INK); lv_obj_center(l); tap(g, go_cb, (void *)(intptr_t)i);
-        g = box(o, 590, 19, 50, 50); bg(g, T.row_press, 25); lv_obj_set_style_bg_color(g, COL(CORAL), LV_STATE_PRESSED); l = txt(g, IC_TRASH, &ic24, T.text); lv_obj_center(l); tap(g, del_cb, (void *)(intptr_t)i);
+        button(o, 462, 19, 116, 50, t->i.id, F_BODY); bt[nbt - 1].dark = false; bt[nbt - 1].st = -1; btn_draw(bt + nbt - 1);
+        lv_obj_t *g = box(o, 590, 19, 50, 50); bg(g, T.row_press, 25); lv_obj_set_style_bg_color(g, COL(CORAL), LV_STATE_PRESSED); lv_obj_t *l = txt(g, IC_TRASH, &ic24, T.text); lv_obj_center(l); tap(g, del_cb, (void *)(intptr_t)i);
     }
     if (!st_ninst) { lv_obj_t *o = box(b, 0, 0, CW_, 200); lv_obj_t *l = txt(o, "Nothing installed yet", fnt(F_SUB, true), T.text); lv_obj_align(l, LV_ALIGN_CENTER, 0, -14); l = txt(o, "Apps from the store appear here.", fnt(F_BODY, false), T.text2); lv_obj_align(l, LV_ALIGN_CENTER, 0, 20); }
 }
@@ -225,6 +251,25 @@ const page_t PG_STORE = { .title = "App Store", .build = b_store, .tick = t_stor
 
 /* ======================================== always running, several times a second */
 static void dsc(lv_image_dsc_t *d, const uint32_t *px, int w, int h, int stride) { *d = (lv_image_dsc_t){ .header = { .magic = px ? LV_IMAGE_HEADER_MAGIC : 0, .cf = LV_COLOR_FORMAT_ARGB8888, .w = w, .h = h, .stride = stride }, .data_size = stride * h, .data = (const uint8_t *)px }; }
+/* new versions are looked for by themselves, and told once */
+static void watch(void)
+{
+    static uint32_t last, n; if (++n % 40) return;
+    vp_t v; vp_get(&v); if (v.on || ui_asleep()) return;
+    if (st_scanned && st_ninst && lv_tick_get() > 40000 && (!last || lv_tick_elaps(last) > 30 * 60000) && plat_online()) { last = lv_tick_get(); store_watch(); }
+    const cat_t *c = NULL; int k = updates(&c); if (!k || dialog_any()) return;
+    static uint32_t told[64]; static uint8_t at; bool news = false;
+    for (int i = 0; i < st_ninst; i++) {
+        const cat_t *u = store_newer(st_inst + i); if (!u) continue;
+        uint32_t x = 7; bool old = false; for (const char *p = u->i.id; *p; p++) x = x * 31 + *p; for (const char *p = u->i.ver; *p; p++) x = x * 31 + *p;
+        for (int q = 0; q < 64; q++) old |= told[q] == x;
+        if (!old) { told[at++ % 64] = x; news = true; }
+    }
+    if (!news || visit) return;
+    char s[70]; if (k == 1) snprintf(s, sizeof s, "%s has an update", c->i.name); else snprintf(s, sizeof s, "%d apps have an update", k);
+    toast(IC_ARROWS_CLOCKWISE, T.accent, s);
+}
+void store_home(char *b, size_t n) { const cat_t *c = NULL; int k = updates(&c); if (!k) snprintf(b, n, "Get more games and tools"); else if (k == 1) snprintf(b, n, "Update for %s", c->i.name); else snprintf(b, n, "%d updates are ready", k); }
 const lv_image_dsc_t *store_card(int i) { return d_card + i; }
 void store_ui_tick(void)
 {
@@ -236,17 +281,18 @@ void store_ui_tick(void)
         for (int i = 0; i < CAT_MAX; i++) dsc(d_cat + i, st_icons && i < st_ncat && (i + 1) * 96 <= st_icons_w ? st_icons + i * 96 : NULL, 96, 96, st_icons_w * 4);
         for (int i = 0; i < INST_MAX; i++) { bool on = i < st_ninst; dsc(d_inst + i, on ? st_inst[i].icon : NULL, 96, 96, 96 * 4); dsc(d_card + i, on ? st_inst[i].card : NULL, CARD_W, CARD_H, CARD_W * 4); }
         for (int i = 0; i < 2; i++) d_shot[i] = (lv_image_dsc_t){ .header = { .magic = st_shot[i] ? LV_IMAGE_HEADER_MAGIC : 0, .cf = LV_COLOR_FORMAT_RGB565, .w = SHOT_W, .h = SHOT_H, .stride = SHOT_W * 2 }, .data_size = SHOT_W * SHOT_H * 2, .data = (const uint8_t *)st_shot[i] };
-        home_games(); store_free_old();
+        home_games(); home_updates(updates(NULL)); store_free_old();
     }
+    all_tick(); watch();
     for (int i = 0; i < JOBS; i++) {
         job_t_ *j = st_job + i; char s[80];
         if (j->state == J_DONE) {
             if (!since[i]) { since[i] = lv_tick_get() | 1; store_scan(); }
             const inst_t *t = store_find(j->c.i.id); if (!(t && !strcmp(t->i.ver, j->c.i.ver)) && lv_tick_elaps(since[i]) < 6000) continue;
-            snprintf(s, sizeof s, j->update ? "%s is up to date" : j->c.i.game ? "%s is ready. It is in Games too." : "%s is ready", j->c.i.name); toast(IC_CHECK_CIRCLE, T.ok, s); since[i] = 0; j->state = J_FREE;
+            snprintf(s, sizeof s, j->update ? "%s is up to date" : j->c.i.game ? "%s is ready. It is in Games too." : "%s is ready", j->c.i.name); toast(IC_CHECK_CIRCLE, T.ok, s); since[i] = 0; j->state = J_FREE; st_rev++;
         } else if (j->state == J_FAIL) {
             if (j->msg[0]) { if (!strcmp(j->msg, "There is not enough space.")) { vol_t o; plat_vol_get(j->vol, &o); no_space(j->c.i.name, store_need(&j->c, j->vol), j->vol, o.free); } else { snprintf(s, sizeof s, "%s wasn't installed", j->c.i.name); dialog(IC_WARNING_CIRCLE, T.danger, s, j->msg, "OK", NULL, NULL, NULL); } }
-            since[i] = 0; j->state = J_FREE;
+            since[i] = 0; j->state = J_FREE; st_rev++; all_n = all_k = 0;
         }
     }
     if (ask) for (int i = 0; i < 2; i++) { char s[40]; ask_line(i, s, sizeof s); if (strcmp(lv_label_get_text(a_free[i]), s)) lv_label_set_text(a_free[i], s); }

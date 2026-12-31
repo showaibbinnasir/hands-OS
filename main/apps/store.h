@@ -22,6 +22,8 @@ extern job_t_ st_job[JOBS]; extern uint16_t *st_shot[2]; extern bool st_scanned;
 void store_tick(void);                             // several times a second: takes over what the workers have finished
 void store_free_old(void);                         // the screens no longer use the pictures from before the change
 void store_refresh(bool now);                      // looks for the list again if it is old
+void store_watch(void);                            // the same in the background: only the list, without its pictures
+const cat_t *store_newer(const inst_t *i);         // the newer version in the store, or NULL
 void store_scan(void);                             // looks which apps are there
 bool store_install(const cat_t *c, int vol, bool update);
 job_t_ *store_job(const char *id);

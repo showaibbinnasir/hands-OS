@@ -95,6 +95,7 @@ static void music_line(void)
 static void videos_line(void) { char b[96]; videos_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void wx_line(void) { char b[96]; wx_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void files_line(void) { char b[96]; files_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
+static void store_line(void) { char b[96]; store_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void agents_line(void) { char b[96]; agents_home(b, sizeof b); if (strcmp(lv_label_get_text(line_), b)) lv_label_set_text(line_, b); }
 static void show_hero(int i)
 {
@@ -108,6 +109,7 @@ static void show_hero(int i)
     if (i == 3) wx_line();
     if (i == 5) files_line();
     if (i == 7) agents_line();
+    if (i == 9) store_line();
     if (i == 4) games_text();
     games_on(i == 4);
     lv_obj_set_flag(open_, LV_OBJ_FLAG_HIDDEN, i == 4);
@@ -315,6 +317,12 @@ void home_games(void)                         // an app was installed or removed
     if (sl.now >= 0) { sl.now = -1; for (int i = 0; i < ng; i++) if (!strcmp(g_name(i), now)) sl.now = i; if (sl.now < 0) { art_go(NULL); sl.since = 0; } }
     home_restyle(); if (focus == 4) games_text();
 }
+void home_updates(int n)
+{
+    static lv_obj_t *o; static int was; if (n == was || !tile[9]) return;
+    was = n; if (o) { lv_obj_delete(o); o = NULL; }
+    if (n) { char s[8]; snprintf(s, sizeof s, "%d", n); o = box(tile[9], 0, 0, 28, 28); bg(o, 0xF2604D, 14); lv_obj_align(o, LV_ALIGN_TOP_RIGHT, -5, 5); lv_obj_t *l = txt(o, s, fnt(F_CAP, true), 0x17130B); lv_obj_center(l); }
+}
 void home_create(void)
 {
     art_want(T.night, 0);
@@ -407,7 +415,7 @@ void home_tick(void)
     if (focus == 4 && !cover) slides();
     if (++n % 4) return;
     if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 2) videos_line();
-    if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 2) videos_line(); else if (focus == 3) wx_line(); else if (focus == 5) files_line(); else if (focus == 7) agents_line(); }
+    if (focus == 0) card_vals(); else if (focus == 1) music_line(); else if (focus == 2) videos_line(); else if (focus == 3) wx_line(); else if (focus == 5) files_line(); else if (focus == 7) agents_line(); else if (focus == 9) store_line(); }
 void home_enter(void)
 {
     home_art_theme();

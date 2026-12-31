@@ -24,7 +24,7 @@ A small operating system with a touch interface for the **Waveshare ESP32-P4-WIF
 | App | What it does |
 | --- | --- |
 | **Home** | A row of apps with a preview of each. Pull down from the top for Wi-Fi, Bluetooth, night mode, brightness, volume and the song that plays |
-| **App Store** | Games and tools from the [`store`](store/README.md) folder here. Installs on the board or a memory card, shows the free space of both, updates and removes |
+| **App Store** | Games and tools from the [`store`](store/README.md) folder here. Installs on the board or a memory card, shows the free space of both, tells you when an app has an update, updates one or all, and removes |
 | **Games** | [Seven built-in games](#the-seven-games): Iron Bastion, Touch Cricket, Brawlers '87, Starfall, Hollowroot, Chess and Tic-Tac-Toe. Games from the store line up next to them. Music keeps playing underneath, and saves survive updates |
 | **RoboStart** | First steps in robotics, without code. Pick an LED, servo, ultrasonic sensor or button, see on a 3D model of this very board where each wire goes, and try it right away |
 | **Remote** | Design a controller by dragging buttons, a joystick, sliders or a number pad onto the screen, and teach it the signals of a real infrared remote |

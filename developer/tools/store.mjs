@@ -1,7 +1,7 @@
 // The store's side of handsDeveloper, run by GitHub:  node store.mjs check [id...]   plays and checks apps
 //                                                      node store.mjs build          packs them into store/dist, which the boards read
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { PNG } from 'pngjs'
-import { Engine } from '../core/engine-run.js'; import { checkAll } from '../core/check.js'; import { buildPackage, readIndex, readInfo, sha256, text, unpack } from '../core/pack.js'
+import { Engine } from '../core/engine-run.js'; import { checkAll } from '../core/check.js'; import { buildPackage, newer, readIndex, readInfo, sha256, text, unpack } from '../core/pack.js'
 const here = path.dirname(fileURLToPath(import.meta.url)), store = process.env.STORE || path.join(here, '../../store'), dist = path.join(store, 'dist'), kit = fs.readFileSync(path.join(here, '../core/kit.lua')), [cmd, ...args] = process.argv.slice(2)
 const ids = () => fs.readdirSync(path.join(store, 'apps')).filter(d => fs.existsSync(path.join(store, 'apps', d, 'app.txt'))).sort()
 const load = id => { const d = path.join(store, 'apps', id), files = {}; for (const f of fs.readdirSync(d)) if (fs.statSync(path.join(d, f)).isFile()) files[f] = new Uint8Array(fs.readFileSync(path.join(d, f))); return { files, info: readInfo(files['app.txt']) } }
@@ -29,6 +29,8 @@ if (cmd === 'check') {
     keep.add(name); let n = 0; for (const k of [1, 2]) if (files[`shot${k}.jpg`]) { n++; fs.writeFileSync(path.join(S, `${id}-${n}.jpg`), files[`shot${k}.jpg`]); keep.add(`${id}-${n}.jpg`) }
     PNG.bitblt(PNG.sync.read(Buffer.from(files['icon.png'])), sheet, 0, 0, 96, 96, 96 * i, 0); rows.push([id, info.name, info.line, info.version, info.kind, info.api, pkg.length, await sha256(pkg), info.c1, info.c2, info.maker, n, info.about, info.by || '', info.date || ''].map(x => String(x).replace(/[\t\n\r]/g, ' ')).join('\t'))
   }
+  /* The version before this one stays too: a board may still have the list from before the update, and asks for the old file */
+  for (const { id, info } of all) { const older = fs.readdirSync(P).map(f => f.match(/^([a-z0-9]+)-(\d[\d.]*)\.hap$/)).filter(m => m && m[1] === id && newer(info.version, m[2])).sort((x, y) => newer(x[2], y[2]) ? -1 : 1); if (older[0]) keep.add(older[0][0]) }
   for (const d of [P, S]) for (const f of fs.readdirSync(d)) if (!keep.has(f)) fs.rmSync(path.join(d, f))
   const png = PNG.sync.write(sheet, { deflateLevel: 9 }); fs.writeFileSync(path.join(dist, 'icons.png'), png); fs.writeFileSync(path.join(dist, 'index.tsv'), `HSTORE\t1\t${rows.length}\t${await sha256(new Uint8Array(png))}\n${rows.join('\n')}\n`); say(`${rows.length} apps in the store, icons ${Math.ceil(png.length / 1024)} KB`)
 } else { console.log('check or build'); process.exit(2) }

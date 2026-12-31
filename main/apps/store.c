@@ -17,47 +17,51 @@ static void dir_of(int v, const char *root, char *o, size_t n) { snprintf(o, n, 
 
 #define ICONS_MAX (1536 * 1024)
 /* ---- the list ---- */
-static struct { volatile bool busy, done; cat_t *c; int n, state; uint32_t *icons; int w; uint8_t sha[32]; } L; static uint8_t icons_sha[32]; static uint32_t got_at;
+static struct { volatile bool busy, done; bool light, same, full; cat_t *c; int n, state; uint32_t *icons; int w; uint8_t sha[32], tsv[32]; } L; static uint8_t icons_sha[32], list_sha[32]; static uint32_t got_at; static volatile bool stale;
 static int hexd(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
 static bool hex32(const char *s, uint8_t o[32]) { for (int i = 0; i < 32; i++) { int a = hexd(s[i * 2]), b = a < 0 ? -1 : hexd(s[i * 2 + 1]); if (b < 0) return false; o[i] = a << 4 | b; } return true; }
 static char *cell(char **p) { char *s = *p, *e = s; if (!s) return ""; while (*e && *e != '\t') e++; if (*e) { *e = 0; *p = e + 1; } else *p = NULL; return s; }
-static bool parse(char *b)
+static bool parse(char *b, cat_t **out, int *num, uint8_t sha[32])          // *out: free it, also when it returns false
 {
+    *out = NULL; *num = 0;
     char *l = b, *e = strchr(b, '\n'); if (!e || strncmp(b, "HSTORE\t", 7)) return false;
     *e = 0; cell(&l); if (atoi(cell(&l)) != 1) return false;
-    int want = atoi(cell(&l)); if (!hex32(cell(&l), L.sha) || want < 1) return false;
-    L.c = BIG_ALLOC(CAT_MAX * sizeof *L.c); if (!L.c) return false;
-    for (l = e + 1; *l && L.n < CAT_MAX; l = e + 1) {
+    int want = atoi(cell(&l)); if (!hex32(cell(&l), sha) || want < 1) return false;
+    cat_t *list = *out = BIG_ALLOC(CAT_MAX * sizeof *list); int n = 0; if (!list) return false;
+    for (l = e + 1; *l && n < CAT_MAX; l = e + 1) {
         e = strchr(l, '\n'); if (!e) return false;             // cut off
-        *e = 0; cat_t *c = L.c + L.n; char *p = l; app_info_t *i = &c->i;
+        *e = 0; cat_t *c = list + n; char *p = l; app_info_t *i = &c->i;
 #define S(f) snprintf(i->f, sizeof i->f, "%s", cell(&p))
         S(id); S(name); S(line); S(ver); i->game = !strcmp(cell(&p), "game"); i->api = atoi(cell(&p)); c->size = strtoul(cell(&p), NULL, 10); bool ok = hex32(cell(&p), c->sha);
         i->c1 = strtoul(cell(&p), NULL, 16); i->c2 = strtoul(cell(&p), NULL, 16); S(maker); c->shots = atoi(cell(&p)); snprintf(c->about, sizeof c->about, "%s", cell(&p));
         if (!ok || !app_id_ok(i->id) || !i->name[0] || c->size < 40 || c->size > APP_BIG || strpbrk(i->ver, "/\\")) return false;
-        L.n++;
+        n++;
     }
-    return L.n == want;
+    *num = n; return n == want;
 }
 static void list_job(void *u)
 {
-    (void)u; uint8_t *b = BIG_ALLOC(ICONS_MAX); size_t n = 0; L.c = NULL; L.n = 0; L.icons = NULL; L.state = ST_FAILED;
+    (void)u; uint8_t *b = BIG_ALLOC(ICONS_MAX); size_t n = 0; L.c = NULL; L.n = 0; L.icons = NULL; L.same = false; L.state = ST_FAILED;
     if (!plat_online()) L.state = ST_OFFLINE;
     else if (b && plat_fetch("index.tsv", b, 64 * 1024 - 1, &n, 0, NULL, NULL)) {
-        b[n] = 0;
-        if (parse((char *)b)) {
-            L.state = ST_READY;
-            if (memcmp(L.sha, icons_sha, 32) && plat_fetch("icons.png", b, ICONS_MAX, &n, 0, NULL, NULL)) { uint8_t h[32]; int w, y; sha256(b, n, h); if (!memcmp(h, L.sha, 32) && (L.icons = pic_argb(b, n, &w, &y))) { L.w = w; if (y != 96) { pic_free(L.icons); L.icons = NULL; } } }
+        b[n] = 0; sha256(b, n, L.tsv);
+        if (parse((char *)b, &L.c, &L.n, L.sha)) {
+            L.state = ST_READY; L.same = !memcmp(L.tsv, list_sha, 32);
+            if (!L.light && memcmp(L.sha, icons_sha, 32) && plat_fetch("icons.png", b, ICONS_MAX, &n, 0, NULL, NULL)) { uint8_t h[32]; int w, y; sha256(b, n, h); if (!memcmp(h, L.sha, 32) && (L.icons = pic_argb(b, n, &w, &y))) { L.w = w; if (y != 96) { pic_free(L.icons); L.icons = NULL; } } }
         }
     }
-    if (L.state != ST_READY && L.c) { BIG_FREE(L.c); L.c = NULL; }
+    if ((L.state != ST_READY || L.same) && L.c) { BIG_FREE(L.c); L.c = NULL; }
     if (b) BIG_FREE(b);
     READY(L.done);
 }
-void store_refresh(bool now)
+static void look(bool light)
 {
-    if (L.busy || (!now && st_state == ST_READY && plat_ticks() - got_at < 5 * 60000)) return;
-    L.busy = true; L.done = false; if (!st_ncat) { st_state = ST_LOADING; st_rev++; } plat_net_work(list_job, NULL);
+    if (L.busy) { L.full |= !light; return; }
+    L.busy = true; L.done = false; L.light = light; if (!light) L.full = false; if (!st_ncat) { st_state = ST_LOADING; st_rev++; } plat_net_work(list_job, NULL);
 }
+void store_refresh(bool now) { if (now || st_state != ST_READY || (st_ncat && !st_icons) || plat_ticks() - got_at > 45000) look(false); }
+void store_watch(void) { look(true); }
+const cat_t *store_newer(const inst_t *i) { for (int k = 0; k < st_ncat; k++) if (!strcmp(st_cat[k].i.id, i->i.id)) return st_cat[k].i.api <= APP_API && ver_newer(st_cat[k].i.ver, i->i.ver) ? st_cat + k : NULL; return NULL; }
 
 /* ---- what is installed ---- */
 static struct { volatile bool busy, done, again; inst_t *a; int n; uint8_t vols; } I; static uint8_t have_vols = 0xFF; static bool shown;
@@ -110,16 +114,40 @@ const inst_t *store_find(const char *id) { for (int i = 0; i < st_ninst; i++) if
 /* ---- installing ---- */
 uint32_t store_need(const cat_t *c, int vol) { uint32_t u = vol == VOL_CARD ? 65536 : 4096; return (c->size + u - 1) / u * u + 2 * u; }
 job_t_ *store_job(const char *id) { for (int i = 0; i < JOBS; i++) if (st_job[i].state != J_FREE && !strcmp(st_job[i].c.i.id, id)) return st_job + i; return NULL; }
+/* The list on the screen may be older than the store: a newer version has taken the place of the one it names. 1: j has the newer one now, -1: the app is gone, 0: nothing new */
+static int renew(job_t_ *j)
+{
+    uint8_t *b = BIG_ALLOC(64 * 1024), s[32]; size_t n; cat_t *l = NULL; int k = 0, r = 0;
+    if (b && plat_fetch("index.tsv", b, 64 * 1024 - 1, &n, 0, NULL, &j->stop)) {
+        b[n] = 0;
+        if (parse((char *)b, &l, &k, s)) { r = -1; for (int i = 0; i < k; i++) if (!strcmp(l[i].i.id, j->c.i.id)) { r = 0; if (memcmp(l[i].sha, j->c.sha, 32) && l[i].i.api <= APP_API) { j->c = l[i]; r = 1; } } }
+    }
+    if (l) BIG_FREE(l);
+    if (b) BIG_FREE(b);
+    if (r) stale = true;
+    return r;
+}
 static void install_job(void *u)
 {
-    job_t_ *j = u; const cat_t *c = &j->c; uint8_t *b = NULL, h[32]; size_t n = 0; char f[60], d[40], p[80], t[80]; vol_t v; app_info_t i; const char *why = NULL; bool held = false;
+    job_t_ *j = u; const cat_t *c = &j->c; uint8_t *b = NULL, h[32]; size_t n = 0; char f[60], d[40], p[80], t[80]; vol_t v; app_info_t i; const char *why = NULL; bool held = false; int fresh = 0;
 #define FAIL(s) do { why = s; goto end; } while (0)
     if (j->stop) goto end;
-    j->state = J_GET; b = BIG_ALLOC(c->size); if (!b) FAIL("There isn't enough memory right now. Restart the board and try again.");
+    j->state = J_GET;
+get:
+    j->pct = 0; b = BIG_ALLOC(c->size); if (!b) FAIL("There isn't enough memory right now. Restart the board and try again.");
     if (!plat_online()) FAIL("There is no internet connection.");
     snprintf(f, sizeof f, "packages/%s-%s.hap", c->i.id, c->i.ver);
-    if (!plat_fetch(f, b, c->size, &n, c->size, &j->pct, &j->stop)) { if (j->stop) goto end; FAIL("The download didn't finish. Check the internet connection and try again."); }
-    sha256(b, n, h); if (n != c->size || memcmp(h, c->sha, 32) || !hap_info(b, n, n, &i) || strcmp(i.id, c->i.id)) FAIL("The download arrived damaged. Try again in a few minutes.");
+    if (!plat_fetch(f, b, c->size, &n, c->size, &j->pct, &j->stop)) {
+        if (j->stop) goto end;
+        if (!fresh && (fresh = renew(j)) == 1) { BIG_FREE(b); b = NULL; goto get; }
+        if (j->stop) goto end;
+        if (fresh < 0) FAIL("This app isn't in the store any more.");
+        FAIL("The download didn't finish. Check the internet connection and try again.");
+    }
+    sha256(b, n, h); if (n != c->size || memcmp(h, c->sha, 32) || !hap_info(b, n, n, &i) || strcmp(i.id, c->i.id)) {
+        if (!fresh && (fresh = renew(j)) == 1) { BIG_FREE(b); b = NULL; goto get; }
+        FAIL("The download arrived damaged. Try again in a few minutes.");
+    }
     j->state = J_SAVE;
     if (!plat_vol_hold(j->vol)) FAIL(j->vol == VOL_CARD ? "The memory card was taken out." : "The board's storage can't be used.");
     held = true; plat_vol_measure(j->vol); plat_vol_get(j->vol, &v);
@@ -177,10 +205,16 @@ void store_tick(void)
     if (shown) return;                                           // the screens still have to follow the last change
     if (L.busy && L.done) {
         L.busy = false;
-        if (L.c) { old_cat = st_cat; st_cat = L.c; st_ncat = L.n; got_at = plat_ticks(); if (L.icons) { old_icons = st_icons; st_icons = L.icons; st_icons_w = L.w; memcpy(icons_sha, L.sha, 32); } }
-        if (L.c || !st_ncat) st_state = L.state;
-        st_rev++; shown = true;
+        if (L.state == ST_READY) got_at = plat_ticks();
+        bool lost = L.c && !L.icons && st_icons && memcmp(L.sha, icons_sha, 32); uint8_t s0 = st_state;       // pictures in another order would sit on the wrong apps
+        if (L.icons || lost) { old_icons = st_icons; st_icons = L.icons; st_icons_w = L.icons ? L.w : 0; memcpy(icons_sha, L.sha, 32); if (lost) memset(icons_sha, 0, 32); }
+        if (L.c) { old_cat = st_cat; st_cat = L.c; st_ncat = L.n; memcpy(list_sha, L.tsv, 32); }
+        if (L.state == ST_READY || !st_ncat) st_state = L.state;
+        if (L.c || L.icons || s0 != st_state) { st_rev++; shown = true; }
+        if (L.full) look(false);
+        if (shown) return;
     }
+    if (stale && !L.busy) { stale = false; look(false); }
     if (I.busy && I.done) { I.busy = false; if (I.a) { old_inst = st_inst; n_old = st_ninst; st_inst = I.a; st_ninst = I.n; have_vols = I.vols; } st_scanned = true; st_rev++; shown = true; }
     if (H.busy && H.done) { H.busy = false; for (int i = 0; i < 2; i++) { if (!strcmp(H.id, want_id)) st_shot[i] = H.p[i]; else if (H.p[i]) BIG_FREE(H.p[i]); } if (!strcmp(H.id, want_id)) { strcpy(have_id, H.id); st_rev++; } }
     if (!H.busy && want_n && strcmp(want_id, have_id)) { memset(&H, 0, sizeof H); strcpy(H.id, want_id); H.n = want_n; H.busy = true; shots_stop = false; plat_net_work(shots_job, NULL); }
