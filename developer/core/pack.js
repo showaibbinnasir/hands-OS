@@ -21,7 +21,8 @@ export function buildPackage(files, info, kit) {     // files: {name: bytes} of 
   return pack([['info', head], ['icon.png', files['icon.png'] || new Uint8Array(0)], ['cover.jpg', files['cover.jpg'] || new Uint8Array(0)], ['main.lua', main], ...assets(files).map(n => [n, files[n]])])
 }
 const OWN = /^(app\.txt|main\.lua|readme\.md|guide\.md|kit\.lua|icon\.png|logo\.(png|jpe?g|webp)|cover\.(jpe?g|png)|(screenshot|shot)[-_ ]?\d*\.(png|jpe?g|webp))$/i
-export const assets = files => Object.keys(files).filter(n => !OWN.test(n) && /\.(png|jpe?g)$/i.test(n) && !n.includes('/')).sort()
+export const assets = files => Object.keys(files).filter(n => !OWN.test(n) && /\.(png|jpe?g|mp3|wav)$/i.test(n) && !n.includes('/')).sort()
+export const isSound = n => /\.(mp3|wav)$/i.test(n)
 export function picture(b) {                         // {kind, w, h, baseline} or null
   if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) { const v = new DataView(b.buffer, b.byteOffset); return { kind: 'png', w: v.getUint32(16), h: v.getUint32(20) } }
   if (b[0] === 0xFF && b[1] === 0xD8) for (let i = 2; i + 9 < b.length;) { if (b[i] !== 0xFF) return null; const m = b[i + 1], l = b[i + 2] << 8 | b[i + 3]; if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) return { kind: 'jpg', h: b[i + 5] << 8 | b[i + 6], w: b[i + 7] << 8 | b[i + 8], baseline: m === 0xC0 && b[i + 9] === 3 }; if (m === 0xDA) return null; i += 2 + l }

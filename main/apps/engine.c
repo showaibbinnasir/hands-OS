@@ -18,6 +18,7 @@
 #endif
 #define HEAP (5 * 1024 * 1024)
 #define PICS (3 * 1024 * 1024)
+#define WAVES (3 * 1024 * 1024)       // recordings, unpacked: about 70 seconds at 22 kHz
 #define SAVE_MAX 4000
 #ifndef HOOK
 #define HOOK 20000                // instructions between two looks at the clock
@@ -25,7 +26,7 @@
 #define HANG 4000                 // ms without an answer
 uint32_t *pic_argb(const uint8_t *f, int len, int *w, int *h); void pic_free(void *p);
 static const uint8_t *B; static size_t BN; static app_info_t I; static char key[16];
-static size_t used, pics; static uint32_t t0; static bool leave_; static touch_state_t F;
+static size_t used, pics, waves; static uint32_t t0; static bool leave_; static touch_state_t F;
 static void *mem(void *u, void *p, size_t o, size_t n)
 {
     (void)u; if (!p) o = 0;
@@ -68,6 +69,19 @@ static int l_draw(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); 
 static int l_sprite(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); int n = num(L, 2), i = num(L, 3); if (p->px && n > 0 && i >= 0 && i < n) dr_pict(p, p->w / n * i, p->w / n, lroundf(num(L, 4)), lroundf(num(L, 5)), luaL_optnumber(L, 6, -1), alpha(L, 7)); return 0; }
 static int l_touches(lua_State *L) { for (int i = 0; i < F.n; i++) { lua_pushinteger(L, F.x[i] * 2); lua_pushinteger(L, F.y[i] * 2); } return F.n * 2; }
 static int l_tone(lua_State *L) { float a = num(L, 1), b = luaL_optnumber(L, 2, a); snd_play(a, b, luaL_optnumber(L, 3, 80), luaL_optnumber(L, 4, 0), luaL_optnumber(L, 5, .3)); return 0; }
+typedef struct { int16_t *p; int n, hz; } wave_t;
+static int l_sound(lua_State *L)
+{
+    const char *n = luaL_checkstring(L, 1); uint32_t o, l; if (!hap_find(B, BN, n, &o, &l) || o > BN || l > BN - o) return luaL_error(L, "there is no sound called %s", n);
+    wave_t *w = lua_newuserdatauv(L, sizeof *w, 0); *w = (wave_t){ 0 }; luaL_setmetatable(L, "sound"); uint32_t a = plat_ms();
+    w->p = app_sound_open(B + o, l, WAVES - waves, &w->n, &w->hz); if (!w->p) return luaL_error(L, "the sound %s can't be read, or it is too long", n);
+    t0 += plat_ms() - a;                       // unpacking a long one takes a while. That is not the app hanging
+    waves += w->n * 2; return 1;
+}
+static int l_sound_gc(lua_State *L) { wave_t *w = luaL_checkudata(L, 1, "sound"); if (w->p) { snd_clip_stop(w->p); waves -= w->n * 2; free(w->p); w->p = NULL; } return 0; }
+static int l_playsound(lua_State *L) { wave_t *w = luaL_checkudata(L, 1, "sound"); float v = luaL_optnumber(L, 2, 1); if (w->p) snd_clip(w->p, w->n, w->hz, v < 0 ? 0 : v > 2 ? 2 : v, lua_toboolean(L, 3)); return 0; }
+static int l_stopsound(lua_State *L) { if (lua_isnoneornil(L, 1)) snd_clip_stop(NULL); else { wave_t *w = luaL_checkudata(L, 1, "sound"); if (w->p) snd_clip_stop(w->p); } return 0; }
+static int l_soundpos(lua_State *L) { wave_t *w = luaL_checkudata(L, 1, "sound"); float t = w->p ? snd_clip_at(w->p) : -1; if (t < 0) lua_pushnil(L); else lua_pushnumber(L, t); return 1; }
 static uint16_t *layer;                          // a copy of the picture, so an app can draw something once and bring it back quickly
 static int l_grab(lua_State *L) { (void)L; if (!layer) layer = BIG_REALLOC(NULL, 800 * 480 * 2); if (!layer) return luaL_error(L, "not enough memory"); COST(fill, 200000); memcpy(layer, g_scr, 800 * 480 * 2); return 0; }
 static int l_paste(lua_State *L) { (void)L; COST(fill, 200000); if (layer) memcpy(g_scr, layer, 800 * 480 * 2); return 0; }
@@ -78,7 +92,7 @@ static int l_load(lua_State *L) { IN_BIG static char b[SAVE_MAX]; int n = plat_l
 static int l_print(lua_State *L) { char b[160]; size_t o = 0; b[0] = 0; for (int i = 1, n = lua_gettop(L); i <= n && o < sizeof b; i++) { o += snprintf(b + o, sizeof b - o, i > 1 ? " %s" : "%s", luaL_tolstring(L, i, NULL)); lua_pop(L, 1); } plat_app_log(b); return 0; }
 static int l_quit(lua_State *L) { (void)L; leave_ = true; return 0; }
 static const luaL_Reg API[] = { { "cls", l_cls }, { "rect", l_rect }, { "rrect", l_rrect }, { "grad", l_grad }, { "circle", l_circle }, { "ring", l_ring }, { "line", l_line }, { "tri", l_tri }, { "text", l_text }, { "textw", l_textw }, { "image", l_image }, { "draw", l_draw },
-    { "sprite", l_sprite }, { "touches", l_touches }, { "tone", l_tone }, { "grab", l_grab }, { "paste", l_paste }, { "now", l_now }, { "night", l_night }, { "save", l_save }, { "load", l_load }, { "print", l_print }, { "quit", l_quit }, { NULL, NULL } };
+    { "sprite", l_sprite }, { "touches", l_touches }, { "tone", l_tone }, { "sound", l_sound }, { "playsound", l_playsound }, { "stopsound", l_stopsound }, { "soundpos", l_soundpos }, { "grab", l_grab }, { "paste", l_paste }, { "now", l_now }, { "night", l_night }, { "save", l_save }, { "load", l_load }, { "print", l_print }, { "quit", l_quit }, { NULL, NULL } };
 static int setup(lua_State *L)                 // everything that could fail for lack of memory happens under protection
 {
     static const struct { const char *n; lua_CFunction f; } LIB[] = { { "_G", luaopen_base }, { "math", luaopen_math }, { "string", luaopen_string }, { "table", luaopen_table } };
@@ -86,6 +100,7 @@ static int setup(lua_State *L)                 // everything that could fail for
     static const char *const NO[] = { "dofile", "loadfile", "load", "require", "pcall", "xpcall", "collectgarbage", "rawset", "warn" }; for (int i = 0; i < 9; i++) { lua_pushnil(L); lua_setglobal(L, NO[i]); }
     lua_getglobal(L, "string"); lua_pushnil(L); lua_setfield(L, -2, "dump"); lua_pop(L, 1);
     luaL_newmetatable(L, "picture"); lua_pushcfunction(L, l_image_gc); lua_setfield(L, -2, "__gc"); lua_pop(L, 1);
+    luaL_newmetatable(L, "sound"); lua_pushcfunction(L, l_sound_gc); lua_setfield(L, -2, "__gc"); lua_pop(L, 1);
     lua_pushglobaltable(L); luaL_setfuncs(L, API, 0); lua_pop(L, 1);
     lua_getglobal(L, "math"); lua_getfield(L, -1, "randomseed"); lua_pushinteger(L, plat_dice()); lua_pushinteger(L, plat_dice()); lua_call(L, 2, 0); lua_pop(L, 1);
     uint32_t o, l; if (!hap_find(B, BN, "main.lua", &o, &l) || o > BN || l > BN - o) return luaL_error(L, "the app is not complete");
@@ -118,16 +133,16 @@ static bool sorry_step(void)
     E.was = t.n > 0; return true;
 }
 const char *app_problem(void) { return E.why[0] ? E.why : NULL; }
-size_t app_memory(void) { return used + pics; }
+size_t app_memory(void) { return used + pics + waves; }
 static void finish(void)                       // closes the app. What is left on the stack is the reason it broke
 {
     char m[120] = ""; if (!E.L) return;
     if (lua_gettop(E.L) > 0) snprintf(m, sizeof m, "%s", lua_tostring(E.L, -1) ? lua_tostring(E.L, -1) : "Something went wrong");
-    lua_sethook(E.L, NULL, 0, 0); lua_close(E.L); E.L = NULL; free(layer); layer = NULL; if (m[0]) sorry(m);
+    snd_clip_stop(NULL); lua_sethook(E.L, NULL, 0, 0); lua_close(E.L); E.L = NULL; free(layer); layer = NULL; if (m[0]) sorry(m);
 }
 void app_begin(const uint8_t *b, size_t n)
 {
-    B = b; BN = n; used = pics = 0; leave_ = false; F.n = 0; memset(&E, 0, sizeof E); app_ticks = 0;
+    B = b; BN = n; used = pics = waves = 0; snd_clip_stop(NULL); leave_ = false; F.n = 0; memset(&E, 0, sizeof E); app_ticks = 0;
     if (!hap_info(b, n, n, &I)) { sorry("The app is not complete. Remove it and install it again."); return; }
     if (I.api > APP_API) { sorry("It needs a newer version of hands OS."); return; }
     snprintf(key, sizeof key, "a.%s", I.id); dr_cls(I.c1 ? I.c1 : 0x0B1020); dr_text(I.name, 400, 214, 40, 0xFFFFFF, 1, 255);

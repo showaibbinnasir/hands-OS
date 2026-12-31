@@ -49,12 +49,18 @@ function Up(px, py) end                      -- it lets go
 | Function | What it does |
 |---|---|
 | `tone(f0, f1, ms, noise, volume)` | a sound that slides from one pitch to another. `tone(600, 900, 80, 0, .3)` |
+| `sound("jump.mp3")` | loads an MP3 or WAV from the app's folder. Do this once, in `Start`. Up to 70 seconds in all |
+| `playsound(s, volume, loop)` | plays it over the tones, up to four at once. `volume` is 1 if you leave it out, `loop` is `true` to repeat |
+| `stopsound(s)` | stops it. `stopsound()` stops all |
+| `soundpos(s)` | seconds since it began, `nil` when it is not playing |
 | `save(text)` and `load()` | one text of up to 4000 characters. `load()` is `nil` the first time |
 | `now()` | milliseconds |
 | `night()` | true when the board is in dark mode |
 | `touches()` | x, y, x, y ... for up to five fingers |
 | `print(...)` | shows a message under the preview in handsDeveloper |
 | `quit()` | closes the app |
+
+Recordings need hands OS 1.10.0. An older board has no `sound`, so ask first: `if sound then hit = sound("hit.mp3") end`, and later `if hit then playsound(hit) end`. Only use recordings that you made yourself or may share.
 
 ## Helpers from the kit
 

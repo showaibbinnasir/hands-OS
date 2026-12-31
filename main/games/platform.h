@@ -31,6 +31,11 @@ void snd_play(float freq0, float freq1, int ms, float noise, float vol);
 void snd_set_volume(int percent);   /* master 0..100 */
 int  snd_get_volume(void);
 
+/* Recordings: 16 bits, one channel, up to four at once. p stays yours and must stay there until snd_clip_stop(p) comes back; NULL stops all */
+void  snd_clip(const int16_t *p, int n, int hz, float vol, bool loop);
+void  snd_clip_stop(const int16_t *p);
+float snd_clip_at(const int16_t *p);         /* seconds since it began, or -1 */
+
 /* Persistent storage */
 bool plat_load(const char *key, void *data, size_t len);
 void plat_save(const char *key, const void *data, size_t len);

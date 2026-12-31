@@ -13,6 +13,7 @@ set_source_files_properties(${WEBP} pics/pics.c PROPERTIES COMPILE_OPTIONS "-w;-
 set_source_files_properties(robo/r3d.c PROPERTIES COMPILE_OPTIONS "-w;-O3;-ffast-math")
 file(GLOB LUA "${CMAKE_CURRENT_LIST_DIR}/lua/*.c")
 set_source_files_properties(${LUA} PROPERTIES COMPILE_OPTIONS "-w;-O2;-DLUAI_MAXCCALLS=100")
+set_source_files_properties(apps/sound.c PROPERTIES COMPILE_OPTIONS "-w;-O3")
 set_source_files_properties(apps/draw.c PROPERTIES COMPILE_OPTIONS "-O2;-ffast-math;-fno-finite-math-only")
 file(GLOB GAMES "${CMAKE_CURRENT_LIST_DIR}/games/*.c")
 set_source_files_properties(${GAMES} PROPERTIES COMPILE_OPTIONS "-w;-O2;-ffast-math;-includegames/names.h")

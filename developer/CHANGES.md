@@ -1,3 +1,6 @@
+## 1.4.0
+- Apps can play recordings: put an MP3 or WAV into the folder, then `sound`, `playsound`, `stopsound` and `soundpos`. They need hands OS 1.10.0 on the board. On an older board `sound` is `nil`, so an app can ask first.
+
 ## 1.3.0
 - Update an app that is already in the store. Press Update on the app, drop the new folder or zip, and it takes the old one's place. No second app, no new name.
 - New files with the name of one of your apps: handsDeveloper asks whether they are an update.

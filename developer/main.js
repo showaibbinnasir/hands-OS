@@ -14,7 +14,7 @@ const send = (c, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(
 const known = p => { if (!state.projects.some(x => x.path === p)) throw Error('This project isn\'t open.'); return p }
 const inside = (p, rel) => { const f = path.resolve(known(p), rel); if (f !== p && !f.startsWith(p + path.sep)) throw Error('That file is outside the project.'); return f }
 const MAX = 12 << 20
-function readFolder(p) { const files = {}; let total = 0; for (const f of fs.readdirSync(p, { withFileTypes: true })) { if (!f.isFile() || f.name.startsWith('.') || !/\.(lua|txt|md|png|jpe?g|webp)$/i.test(f.name)) continue; const s = fs.statSync(path.join(p, f.name)); if (s.size > MAX || (total += s.size) > 40 << 20) continue; files[f.name] = new Uint8Array(fs.readFileSync(path.join(p, f.name))) } return files }
+function readFolder(p) { const files = {}; let total = 0; for (const f of fs.readdirSync(p, { withFileTypes: true })) { if (!f.isFile() || f.name.startsWith('.') || !/\.(lua|txt|md|png|jpe?g|webp|mp3|wav)$/i.test(f.name)) continue; const s = fs.statSync(path.join(p, f.name)); if (s.size > MAX || (total += s.size) > 40 << 20) continue; files[f.name] = new Uint8Array(fs.readFileSync(path.join(p, f.name))) } return files }
 function freeFolder(name) { const base = path.join(HOME(), name.replace(/[^\w .-]/g, '').trim() || 'My app'); let p = base; for (let i = 2; fs.existsSync(p); i++) p = `${base} ${i}`; fs.mkdirSync(p, { recursive: true }); return p }
 function remember(p) { state.projects = [{ path: p, at: Date.now() }, ...state.projects.filter(x => x.path !== p)]; save(); return p }
 function findMain(p, depth = 0) { if (fs.existsSync(path.join(p, 'main.lua'))) return p; if (depth > 2) return null; for (const d of fs.readdirSync(p, { withFileTypes: true })) if (d.isDirectory() && !/^(\.|node_modules|__MACOSX)/.test(d.name)) { const f = findMain(path.join(p, d.name), depth + 1); if (f) return f } return null }
@@ -24,7 +24,7 @@ async function importOne(p) {
   if (ext === '.lua') { const d = freeFolder(name === 'main' ? path.basename(path.dirname(p)) : name); fs.copyFileSync(p, path.join(d, 'main.lua')); return remember(d) }
   if (s.size > 60 << 20) throw Error('This file is too big for an app.')
   if (ext === '.zip') {
-    const z = unzipSync(new Uint8Array(fs.readFileSync(p)), { filter: f => f.originalSize < MAX && !/(^|\/)(\.|__MACOSX)/.test(f.name) && /\.(lua|txt|md|png|jpe?g|webp)$/i.test(f.name) }), names = Object.keys(z); let main = names.filter(n => /(^|\/)main\.lua$/i.test(n)).sort((a, b) => a.length - b.length)[0]; const lua = names.filter(n => /\.lua$/i.test(n)); if (!main && lua.length === 1) main = lua[0]
+    const z = unzipSync(new Uint8Array(fs.readFileSync(p)), { filter: f => f.originalSize < MAX && !/(^|\/)(\.|__MACOSX)/.test(f.name) && /\.(lua|txt|md|png|jpe?g|webp|mp3|wav)$/i.test(f.name) }), names = Object.keys(z); let main = names.filter(n => /(^|\/)main\.lua$/i.test(n)).sort((a, b) => a.length - b.length)[0]; const lua = names.filter(n => /\.lua$/i.test(n)); if (!main && lua.length === 1) main = lua[0]
     if (!main) throw Error('There is no main.lua in this zip. The app has to start in a file with that name.'); const root = main.slice(0, main.lastIndexOf('/') + 1), d = freeFolder(name)
     for (const n of names) if (n.startsWith(root)) { const rel = n === main ? 'main.lua' : n.slice(root.length), f = path.resolve(d, rel); if (!f.startsWith(d + path.sep)) continue; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, z[n]) } return remember(d)
   }

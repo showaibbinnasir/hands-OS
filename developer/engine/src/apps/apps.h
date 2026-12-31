@@ -42,6 +42,8 @@ extern double cost_fill, cost_mix, cost_scan;
 #else
 #define COST(k, n) ((void)0)
 #endif
+/* sound.c: unpacks an MP3 or WAV. Give the result to free() */
+int16_t *app_sound_open(const uint8_t *f, size_t len, size_t max, int *n, int *hz);
 /* draw.c: the drawing board for apps, 800x480 */
 typedef struct { int w, h; uint32_t *px; } pict_t;
 void dr_cls(uint32_t c);
