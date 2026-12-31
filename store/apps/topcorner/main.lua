@@ -1,5 +1,5 @@
 -- TOP CORNER. Six-a-side football for hands OS.
--- Hold a finger on the grass: your player runs there.
+-- Touch anywhere on the left half: a joystick appears there and moves your player.
 -- Buttons: PASS, SHOOT, BOOST with the ball. SWITCH, TACKLE, BOOST without it.
 -- Tap a team-mate: pass. Tap the goal, or flick: shoot. Without the ball, tap: slide in.
 -- The screen is 800 x 480. Everything used here is in GUIDE.md.
@@ -11,8 +11,8 @@ local RUN = 7.6                      -- how fast everybody runs
 local SHOT = 27                      -- how hard a shot is
 local LEVELS = {                     -- run: speed, steal: tackling, miss: bad aim, save: how quick the keeper is
   { n = "Easy",   run = .88, steal = 1.2, slide = .5, boost = .05,  miss = 1.5, save = .68 },
-  { n = "Normal", run = .99, steal = 2.4, slide = .8,  boost = .12, miss = .9, save = .92 },
-  { n = "Hard",   run = 1.03, steal = 2.8, slide = 1.1, boost = .25, miss = .75, save = 1 },
+  { n = "Normal", run = .94, steal = 1.7, slide = .7,  boost = .12, miss = 1.05, save = .85 },
+  { n = "Hard",   run = .97, steal = 2.0, slide = .8,  boost = .16, miss = .95, save = .92 },
 }
 -- name, short name, shirt, stripes (or nil), shorts, socks, second shirt when both look alike
 local TEAMS = {
@@ -71,7 +71,8 @@ local all, B, me, S = {}, {}, nil, {}        -- players, ball, the one you move,
 local R = {}                                 -- the referee
 local auto = false                           -- true while a pass is on its way: he runs by himself
 local crowd, snd = nil, {}
-local g, hist, fingers = nil, {}, 0          -- the finger
+local hands, stick = {}, nil                 -- all fingers, and the one that is the joystick
+local STICK = 40                             -- how far the thumb goes for full speed
 local wob, cheer, T = 0, 0, 0                -- net wobble, crowd jumping, time
 local HOME = { { -33, 0 }, { -17, -8 }, { -17, 8 }, { -4, 0 }, { 8, -10 }, { 8, 10 } }
 
@@ -270,6 +271,33 @@ local function flick(dx, dy, fast)
   local l = (ux * ux + uz * uz) ^ .5
   kick(me, B.x + ux / l * 20, B.z + uz / l * 20, 23, 4.5)
 end
+-- where the joystick points on the pitch, and how hard it is pushed (0 to 1)
+local function aim()
+  if not stick or not me then return 0, 0, 0 end
+  local dx, dy = stick.x - stick.ox, stick.y - stick.oy
+  local d = (dx * dx + dy * dy) ^ .5
+  if d < 6 then return 0, 0, 0 end
+  local full = STICK                 -- close to the edge of the screen there is less room for the thumb
+  if dx < 0 and -dx > abs(dy) then full = min(full, max(8, stick.ox - 2)) end
+  if dy > 0 and dy > abs(dx) then full = min(full, max(8, 477 - stick.oy)) end
+  local sx, sy = pr(me.x, me.z)
+  local x0, z0 = un(sx, sy)
+  local x, z = un(sx + dx / d * 30, sy + dy / d * 30)
+  x, z = x - x0, z - z0
+  local l = max(.001, (x * x + z * z) ^ .5)
+  return x / l, z / l, min(1, d / full)
+end
+local function aimed(p, ax, az)      -- the team-mate the joystick points at
+  local b, bs = nil, -99
+  for _, q in ipairs(all) do
+    if q.t == p.t and q ~= p and not q.gk then
+      local d = max(.1, dist(p.x, p.z, q.x, q.z))
+      local c = ((q.x - p.x) * ax + (q.z - p.z) * az) / d
+      if c > .6 and c * 3 - d * .04 > bs then b, bs = q, c * 3 - d * .04 end
+    end
+  end
+  return b
+end
 -- the three round buttons
 local BUT = { { 548, 428, 38 }, { 640, 428, 38 }, { 742, 424, 46 } }
 local lit = { 0, 0, 0 }
@@ -282,11 +310,13 @@ local function press(i)
   if auto then return end            -- the pass is still on its way
   if B.owner == me then
     if i == 1 then
-      local q = bestPass(me, true) or near(1, me.x + 9, me.z, me)
+      local ax, az, push = aim()
+      local q = push > .3 and aimed(me, ax, az) or bestPass(me, true) or near(1, me.x + 9, me.z, me)
       if q then pass(me, q) end
     elseif B.x > -2 then
       local k = S.gk[2]
-      shoot(me, (k.z > .25 and -1 or k.z < -.25 and 1 or rnd(2) * 2 - 3) * (GW - .7), 1.02, .8)
+      local _, az, push = aim()
+      shoot(me, (push > .3 and abs(az) > .45 and (az > 0 and 1 or -1) or k.z > .25 and -1 or k.z < -.25 and 1 or rnd(2) * 2 - 3) * (GW - .7), 1.02, .8)
     else kick(me, B.x + 26, B.z * .6, 24, 6) end
   elseif i == 1 then                 -- SWITCH: the next one, nearest to the ball first
     local l = {}
@@ -309,30 +339,57 @@ local function onButton(x, y)
     if dist(x, y, b[1], b[2]) < b[3] + 7 then lit[i] = .15 press(i) return true end
   end
 end
-function Down(x, y) if screen == "match" and not onButton(x, y) then g = { x = x, y = y, t = now() } hist = { { x, y, g.t } } end end
-function Move(x, y)
-  if not g then return end
-  hist[#hist + 1] = { x, y, now() }
-  if #hist > 8 then table.remove(hist, 1) end
+-- every finger on its own: left half = joystick, right half = buttons, taps and flicks
+local function landed(f)
+  if f.x < 95 and f.y < 95 then f.what = "none"        -- the Back button lives there
+  elseif onButton(f.x, f.y) then f.what = "button"
+  elseif f.x < 400 and not stick then f.what, f.ox, f.oy, stick = "stick", f.x, f.y, f
+  else f.what, f.ox, f.oy, f.t, f.hist = "tap", f.x, f.y, now(), { { f.x, f.y, now() } } end
 end
-function Up(x, y)
-  if not g then return end
-  local t, d = now() - g.t, dist(x, y, g.x, g.y)
-  local a = hist[1]
-  for i = #hist, 1, -1 do a = hist[i] if g.t + t - a[3] > 90 then break end end
-  local dx, dy = x - a[1], y - a[2]
-  local v = (dx * dx + dy * dy) ^ .5 / max(.02, (g.t + t - a[3]) / 1000)
-  if t < 240 and d < 28 then tap(x, y)
-  elseif v > 520 and (dx * dx + dy * dy) > 1200 then flick(dx, dy, v) end
-  g = nil
-end
-local function second()              -- a second finger taps while the first one steers
-  local q = { touches() }
-  if #q >= 4 and fingers == 2 and P.on then
-    local i = abs(q[1] - P.x) + abs(q[2] - P.y) > abs(q[3] - P.x) + abs(q[4] - P.y) and 1 or 3
-    if not onButton(q[i], q[i + 1]) then tap(q[i], q[i + 1]) end
+local function moved(f, x, y)
+  f.x, f.y = x, y
+  if f.what == "stick" then          -- push further and the joystick comes along
+    local dx, dy = x - f.ox, y - f.oy
+    local d = (dx * dx + dy * dy) ^ .5
+    if d > STICK * 1.35 then local k = 1 - STICK * 1.35 / d f.ox, f.oy = f.ox + dx * k, f.oy + dy * k end
+  elseif f.what == "tap" then
+    f.hist[#f.hist + 1] = { x, y, now() }
+    if #f.hist > 8 then table.remove(f.hist, 1) end
   end
-  fingers = #q
+end
+local function lifted(f)
+  if f == stick then stick = nil end
+  if f.what ~= "tap" then return end
+  local n = now()
+  local a = f.hist[1]
+  for i = #f.hist, 1, -1 do a = f.hist[i] if n - a[3] > 90 then break end end
+  local dx, dy = f.x - a[1], f.y - a[2]
+  local v = (dx * dx + dy * dy) ^ .5 / max(.02, (n - a[3]) / 1000)
+  if n - f.t < 240 and dist(f.x, f.y, f.ox, f.oy) < 28 then tap(f.x, f.y)
+  elseif v > 520 and dx * dx + dy * dy > 1200 then flick(dx, dy, v) end
+end
+local function fingers()             -- which finger is which? The closest one to where it was
+  local q = { touches() }
+  for _, f in ipairs(hands) do f.on = false end
+  local left = #q // 2
+  while left > 0 do
+    local b, bi, bd = nil, 0, 240
+    for _, f in ipairs(hands) do
+      if not f.on then
+        for i = 1, #q, 2 do
+          if q[i] then local d = dist(q[i], q[i + 1], f.x, f.y) if d < bd then b, bi, bd = f, i, d end end
+        end
+      end
+    end
+    if not b then break end
+    b.on = true
+    moved(b, q[bi], q[bi + 1])
+    q[bi] = false left = left - 1
+  end
+  for i = #hands, 1, -1 do if not hands[i].on then lifted(table.remove(hands, i)) end end
+  for i = 1, #q, 2 do
+    if q[i] then local f = { x = q[i], y = q[i + 1], on = true } hands[#hands + 1] = f landed(f) end
+  end
 end
 
 -- 8. HOW THE OTHERS THINK -------------------------------------------
@@ -599,7 +656,7 @@ local function finish()              -- the last whistle
   local line = TEAMS[S.id[1]][1] .. " " .. a .. " - " .. b .. " " .. TEAMS[S.id[2]][1]
   local id, lv, cup = S.id, S.levelno, S.cup
   local function home() screen = "menu" if stopsound then stopsound() end begin(team, rnd(#TEAMS), 2, nil, true) end
-  g, S.mode = nil, "over"
+  hands, stick, S.mode = {}, nil, "over"
   if a > b then wins = wins + 1 play("roar", 1) end
   if cup then
     if a > b and stage >= 3 then
@@ -638,7 +695,7 @@ local function rules(dt)
     if B.owner and B.owner.t == 1 then me, S.lost, S.seen = B.owner, nil, nil
     elseif B.to and B.to.t == 1 then me, auto, S.lost = B.to, true, nil        -- you get him when the ball does
     elseif not S.lost or not me or me.gk then me, S.lost, S.picked = near(1, x, z), true, nil
-    elseif not B.owner and not B.to and not S.picked and not P.on then         -- a loose ball: the closest one
+    elseif not B.owner and not B.to and not S.picked and not stick then         -- a loose ball: the closest one
       local q, d = near(1, x, z)
       if dist(me.x, me.z, x, z) > d + 1.5 and me.slide <= 0 then me = q end
     end
@@ -651,7 +708,7 @@ local function rules(dt)
     if S.energy <= 0 then S.energy, S.fast = 0, false end
   else S.fast = false S.energy = min(1, S.energy + dt / 7) end
   -- everybody runs
-  local held = me and not auto and P.on and g and now() - g.t > 100
+  local held = me and not auto and stick
   local chase = {}
   for t = 1, 2 do
     if S.mode == "play" and not (B.owner and (B.owner.t == t or B.owner.gk)) and not (B.to and B.to.t == t) then
@@ -689,10 +746,11 @@ local function rules(dt)
       if p == S.bad and S.card == "red" and S.wait < 1.4 then steer(p, p.x, p.z + 9, 5, dt) else steer(p, p.x, p.z, 0, dt) end
     elseif S.mode == "ready" and p == S.taker and S.spot then p.down = nil steer(p, S.spot[1] - p.dir * .3, S.spot[2], 10, dt)
     elseif p == me and held and S.mode == "play" then
-      local x, z = un(P.x, P.y)
+      local ax, az, push = aim()
+      local x, z = p.x + ax * 5, p.z + az * 5
       x, z = clamp(x, -PX + .3, PX - .3), clamp(z, -PZ + .3, PZ - .3)
       if p.gk then x, z = clamp(x, -PX + .8, -PX + 9), clamp(z, -10, 10) p.hold = p.hold + dt if p.hold > 5 then p.hold = 0 pass(p, bestPass(p, true) or near(1, p.x + 16, p.z)) end end
-      steer(p, x, z, speedOf(p), dt)
+      steer(p, push > 0 and x or p.x, push > 0 and z or p.z, speedOf(p) * push, dt)
     elseif p.gk then keeper(p, dt)
     elseif B.owner == p then
       if p == me then steer(p, p.x, p.z, 0, dt) else think(p, dt) end
@@ -1028,7 +1086,7 @@ end
 local function hint()
   if seen > 2 or S.half > 1 or S.mode ~= "play" or not me then return end
   local s
-  if B.owner == me then s = B.x > 8 and "Press SHOOT, or flick at the goal" or "Hold the grass to run, PASS to a friend"
+  if B.owner == me then s = B.x > 8 and "Press SHOOT, or flick at the goal" or not stick and "Touch the left side to move" or "Point at a friend and press PASS"
   elseif B.owner and B.owner.t == 2 then s = "SWITCH your player, then TACKLE" end
   if s then local w = textw(s, 20) + 44 rrect(260 - w / 2, 440, w, 34, 17, 0x0B1220) mid(s, 260, 457, 20, WHITE) end
 end
@@ -1048,6 +1106,12 @@ local function buttons(dt)
   rrect(b[1] - 28, b[2] + 9, 56, 10, 5, 0x0B1220)
   if S.energy > .08 then rrect(b[1] - 26, b[2] + 11, 52 * S.energy, 6, 3, S.fast and WHITE or 0x5FE08A) end
 end
+local function joystick()
+  if not stick then return end
+  local dx, dy = stick.x - stick.ox, stick.y - stick.oy
+  circle(stick.ox, stick.oy, 64, 0x0B1220, .35) circle(stick.ox, stick.oy, 56, WHITE, .16)
+  circle(stick.ox + dx, stick.oy + dy, 29, 0x0B1220, .5) circle(stick.ox + dx, stick.oy + dy, 26, auto and 0xA8B4C8 or WHITE)
+end
 local function start_match(cup)
   screen = "match"
   local lv = cup and stage or level
@@ -1056,7 +1120,7 @@ local function start_match(cup)
   begin(team, foe, lv, cup and stage or nil)
   S.levelno = lv
   seen = seen + 1 store()
-  g, fingers = nil, 0
+  hands, stick = {}, nil
   P.on = false
   play("crowd", .35, true)
 end
@@ -1107,7 +1171,7 @@ local function menu(dt)
   for i = 1, 3 do
     if button(424 + (i - 1) * 113, 332, 106, 48, LEVELS[i].n, i == level and TXT or LINE, i == level and ROW or TXT, 20, 18) then level = i tone(500, 650, 50, 0, .2) store() end
   end
-  mid("Hold the grass to run. Buttons:", 590, 408, 17, TX2)
+  mid("Left side: joystick. Buttons:", 590, 408, 17, TX2)
   mid("pass, shoot, switch, tackle, boost.", 590, 434, 17, TX2)
 end
 
@@ -1135,7 +1199,7 @@ function Frame(dt)
     menu(dt) return
   end
   kept = nil
-  if screen == "match" and dt > 0 then second() end
+  if screen == "match" and dt > 0 then fingers() end
   if dt > 0 then
     local n = dt > .05 and 2 or 1    -- a slow board gets two small steps instead of a big one
     for _ = 1, n do if not card then rules(dt / n) end end
@@ -1162,12 +1226,12 @@ function Frame(dt)
     else banner("Foul!", 33, WHITE, 123) end
   elseif S.say then banner(S.say, 33, S.say == "Next goal wins" and AMB or WHITE, 118) end
   hint()
-  if S.mode == "play" or S.mode == "ready" then buttons(dt) end
+  if S.mode == "play" or S.mode == "ready" then joystick() buttons(dt) end
   sparks(dt)
 end
 function Back()                      -- from a match to the menu, from the menu out
   if screen == "match" then
-    card, S.next, g = nil, nil, nil
+    card, S.next, hands, stick = nil, nil, {}, nil
     screen = "menu"
     if stopsound then stopsound() end
     begin(team, team % #TEAMS + 1, 2, nil, true)
