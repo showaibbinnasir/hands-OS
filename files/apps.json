@@ -1,0 +1,21 @@
+{
+ "developer": {
+  "version": "1.5.1",
+  "url": "https://github.com/showaibbinnasir/hands-OS/releases/download/developer-v1.5.1/handsDeveloper-Setup-1.5.1.exe",
+  "size": 146802901
+ },
+ "agents": {
+  "file": "hands-Agents.zip",
+  "size": 58306
+ },
+ "starter": {
+  "game": {
+   "file": "hands-OS-starter-game.zip",
+   "size": 4435
+  },
+  "tool": {
+   "file": "hands-OS-starter-tool.zip",
+   "size": 3920
+  }
+ }
+}

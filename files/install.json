@@ -1,0 +1,56 @@
+{
+ "version": "1.10.2",
+ "notes": "Games run smoother: lines, triangles and screen changes are drawn much faster.",
+ "parts": [
+  {
+   "name": "settings",
+   "at": 36864,
+   "keep": false,
+   "blank": 262144
+  },
+  {
+   "name": "radio",
+   "at": 307200,
+   "keep": false,
+   "blank": 4096
+  },
+  {
+   "name": "storage",
+   "at": 21299200,
+   "keep": false,
+   "file": "files/storage-1.10.2.bin",
+   "size": 36864,
+   "sha256": "a00a3bd2762fe4951f453b4bb0a0ff642c697c071fcdf916c6bd7f60babffb21"
+  },
+  {
+   "name": "layout",
+   "at": 32768,
+   "keep": true,
+   "file": "files/layout-1.10.2.bin",
+   "size": 3072,
+   "sha256": "dc2d94423dca9160551a1b24d524a9c737ef8cdd18f6aa7c6e7e370e4314a236"
+  },
+  {
+   "name": "slot",
+   "at": 299008,
+   "keep": true,
+   "blank": 8192
+  },
+  {
+   "name": "app",
+   "at": 327680,
+   "keep": true,
+   "file": "files/app-1.10.2.bin",
+   "size": 5905488,
+   "sha256": "95bb71c1a72250b09b8228004f92e6bbabc230ea706749924b4389ba0df26f77"
+  },
+  {
+   "name": "start",
+   "at": 8192,
+   "keep": true,
+   "file": "files/start-1.10.2.bin",
+   "size": 24176,
+   "sha256": "add72be2fa7229428e56608714846fbe1c04789ef8a794e93a0ad760c0b69acc"
+  }
+ ]
+}
