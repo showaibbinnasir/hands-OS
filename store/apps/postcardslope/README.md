@@ -20,5 +20,5 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 - Every place has a big moment: northern lights, an avalanche to outrun, fireworks or a monsoon.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.8
+**Version:** 1.9
 **Kind:** game

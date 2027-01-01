@@ -233,10 +233,10 @@ local function light()
   -- Fog the way light does it: thick low down, thin high up, and brighter where you look towards the sun
   wet = max(0, min(1, (wet or 0) + ((weather == "rain" or weather == "storm") and wamt > .3 and .03 or -.02)))
   fogK = min(1, .34 + low * .3 + fog * .6 + wet * .1) local base = mixc(haze, 0xFFFFFF, .2 * (1 - k)) local sky_ = mixc(s2, col.top, .3)
-  for i = 0, 50 do local a = (i * 16 - sunX) / 400 local g = .36 / (1 + .36 - 1.2 / sqrt(1 + a * a)) ^ 1.5 * .21      -- forward scattering, as in real mist
+  half = 1 - (half or 0) for i = topC[50] and half * 26 or 0, topC[50] and 24 + half * 26 or 50, 2 do local a = (i * 16 - sunX) / 400 local g = .36 / (1 + .36 - 1.2 / sqrt(1 + a * a)) ^ 1.5 * .21      -- forward scattering, as in real mist
     fogC[i] = mixc(base, sunC, min(.72, g * sunK * (.25 + low * .75))) midC[i] = mixc(col.mid, fogC[i], min(.9, .14 + fogK * .2 + g * low * .3)) lowC[i] = mixc(col.mid, fogC[i], min(.96, .34 + fogK * .62))
     farC[i] = mixc(col.far, fogC[i], g * low * .5) lowF[i] = mixc(col.far, fogC[i], min(.95, .45 + fogK * .55))
-    topC[i] = mixc(mixc(col.top, sunC, min(.5, g * sunK * (.12 + low * .55))), sky_, wet * .38) litC[i] = mixc(topC[i], mixc(0xFFFFFF, sunC, low), .35 + low * .3) end
+    topC[i] = mixc(mixc(col.top, sunC, min(.5, g * sunK * (.12 + low * .55))), sky_, wet * .38) litC[i] = mixc(topC[i], mixc(0xFFFFFF, sunC, low), .35 + low * .3)   if i > 1 then if topC[i - 2] and (topC[i] ~ topC[i - 2]) & 0xF8F8F8 == 0 then topC[i] = topC[i - 2] end if litC[i - 2] and (litC[i] ~ litC[i - 2]) & 0xF8F8F8 == 0 then litC[i] = litC[i - 2] end end local e = i + 1 fogC[e], farC[e], lowF[e], midC[e], lowC[e], topC[e], litC[e] = fogC[i], farC[i], lowF[i], midC[i], lowC[i], topC[i], litC[i] end
 end
 farC, lowF, fogC, midC, lowC, topC, litC, sunK, sunC, low, shK, shX, shZ, fogK, wet, sunX = {}, {}, {}, {}, {}, {}, {}, 0, 0xFFFFFF, 0, 0, 0, 0, .3, 0, 400
 local WX = { snow = { "clear", "snow", "snow", "blizzard", "fog", "clear" }, rain = { "clear", "rain", "storm", "fog", "clear", "clear" } }
@@ -258,7 +258,7 @@ local function sky(dt)
   if bolt then bolt.t = bolt.t - dt if bolt.t < 0 then bolt = nil end end
   if shoot then shoot[4] = shoot[4] - dt if shoot[4] < 0 then shoot = nil end
   elseif day > .74 and day < .95 and weather == "clear" and rnd() < dt * .16 then shoot = { rnd(250, 780), rnd(20, 90), rnd(130, 220), .7 } end
-  wake = wake - dt if wake <= 0 then wake = .2 light() end
+  wake = wake - dt if wake <= 0 then wake = flash > 0 and .1 or .15 light() end
 end
 
 -- 8. THE CAMERA -----------------------------------------------------
@@ -308,7 +308,7 @@ end
 -- in a change of place the old hills sink away, and the new ones rise
 function mistTo(top, low_y, a, b)                              -- like fillTo, but it sinks into the fog further down
   for i = 0, 49 do local y, e, l = top[i], top[i + 1], min(480, max(low_y[i], low_y[i + 1]) + 2) if y < l or e < l then
-    local x, d = i * 16, e - y if d < 9 and d > -9 then grad(x, y + d * .25, 8, l - y - d * .25, a[i], b[i]) grad(x + 8, y + d * .75, 8, l - y - d * .75, a[i], b[i]) else for j = 0, 3 do local q = y + d * (j * .25 + .125) if q < l then grad(x + j * 4, q, 4, l - q, a[i], b[i]) end end end
+    local x, d = i * 16, e - y if d < 4 and d > -4 then grad(x, y + d * .5, 16, l - y - d * .5, a[i], b[i]) elseif d < 9 and d > -9 then grad(x, y + d * .25, 8, l - y - d * .25, a[i], b[i]) grad(x + 8, y + d * .75, 8, l - y - d * .75, a[i], b[i]) else for j = 0, 3 do local q = y + d * (j * .25 + .125) if q < l then grad(x + j * 4, q, 4, l - q, a[i], b[i]) end end end
     if detail > 0 or abs(d) > 5 then line(x, y + 2, x + 16, e + 2, max(4.5, abs(d) * .28), a[i]) end end end
 end
 local function hills(out, layer, scroll, base, scale)
@@ -323,7 +323,7 @@ local function fillTo(top, low, c)                            -- from one line o
       local x, d = i * 16, b - a
       if d < 1 and d > -1 then rect(x, a, 16, l - a, c)
       else
-        if d < 9 and d > -9 then local m = a + d * .5 local u, v = max(a, m), max(m, b) rect(x, u, 8, l - u, c) rect(x + 8, v, 8, l - v, c)
+        if d < 4 and d > -4 then rect(x, a + d * .5, 16, l - a - d * .5, c) elseif d < 9 and d > -9 then local m = a + d * .5 local u, v = max(a, m), max(m, b) rect(x, u, 8, l - u, c) rect(x + 8, v, 8, l - v, c)
         else for j = 0, 3 do local y = a + d * (j * .25 + .125) rect(x + j * 4, y, 4, l - y, c) end end
         d = abs(d) if detail > 0 or d > 5 then line(x, a + 2, x + 16, b + 2, max(4.5, d * .28), c) end
       end
@@ -477,6 +477,12 @@ local function backdrop()
   wisps(2) sightLow = min(480, max(sightLow, mistLow))
 end
 local gapA, gapB = {}, {}
+-- The edges of the slope: straight pieces grow into one long line. q: x0, y0, x1, y1, width, color, slope
+rb, rf, rl = {}, {}, {}
+function edge_(q, x, y, u, v, w, c)
+  if q[1] then if x and q[3] == x and q[6] == c and abs(q[4] - y) < .6 then local e = q[2] + q[7] * (u - q[1]) - v if e < .8 and e > -.8 then q[3], q[4] = u, v if w > q[5] then q[5] = w end return end end line(q[1], q[2], q[3], q[4], q[5], q[6]) end
+  q[1] = x if x then q[2], q[3], q[4], q[5], q[6], q[7] = y, u, v, w, c, (v - y) / (u - x) end
+end
 local function ground()
   local n = 0
   for i = 1, #chasms do local c = chasms[i]
@@ -494,24 +500,41 @@ local function ground()
   end
   -- the piste itself: a strip that goes away from us, then the cut side of the slope
   local top, face, deep, band, lit = col.top, col.face, skyDeep, 44 * ZOOM, nil
+  rb[1], rf[1], rl[1] = nil, nil, nil
+  local quick, FT, BT, tops, lits, low = n == 0, FT, BT, topC, litC, sightLow local ax, ay, bx, by, as, ac = -1, 0, 0, 0, 0, 0 local px, py, qx, qy, ps, pc = -1, 0, 0, 0, 0, 0
   for i = 0, 49 do
+    if quick then local y, z, b, e = FT[i], FT[i + 1], BT[i], BT[i + 1] local d, g = e - b, z - y
+      if d < 5 and d > -5 and g < 5 and g > -5 then
+        if b < 480 or e < 480 then local x, t = i * 16, tops[i] local u, v = d > 0 and e or b, g > 0 and y + g * .78 or y + g * .22
+          rect(x, u, 16, v - u + 3, t)
+          if ax < 0 then ax, ay, as, ac = x, b, d, t elseif ac ~= t or bx ~= x or abs(ay + as * (x + 16 - ax) * .0625 - e) > .7 then line(ax, ay + 2, bx, by + 2, 5.4, ac) ax, ay, as, ac = x, b, d, t end bx, by = x + 16, e
+          if y < 480 or z < 480 then
+            rect(x, v, 16, band, face) local w, l = v + band, 345 + i * 2.4 if l < low then l = low end if w < l and w < 480 then rect(x, w, 16, l - w, deep) end
+            local c = lits[i] if px < 0 then px, py, ps, pc = x, y, g, c elseif pc ~= c or qx ~= x or abs(py + ps * (x + 16 - px) * .0625 - z) > .7 then if detail > 0 then line(px, py + band, qx, qy + band, 7, face) end line(px, py + 1, qx, qy + 1, 4.4, pc) px, py, ps, pc = x, y, g, c end qx, qy = x + 16, z
+          end
+        end goto done
+      end
+    end
     top, lit = topC[i], litC[i] local x, y, z, b, e = i * 16, FT[i], FT[i + 1], BT[i], BT[i + 1] local x1, hit = x + 16, false
     for j = 1, n do if x1 > gapA[j] and x < gapB[j] then hit = j end end
     if b < 480 or e < 480 then
       local d, g = e - b, z - y
       if not hit then
-        if d < 1 and d > -1 then rect(x, b, 16, y - b + 5, top) else local m = b + d * .5 local u, v = max(b, m), max(m, e) rect(x, u, 8, y + g * .5 - u + 1, top) rect(x + 8, v, 8, z - v + 1, top) local w = abs(d) w, d = max(4.5, w * .5), 2 + w * .16 line(x, b + d, x1, e + d, w, top) end
+        if d < 5 and d > -5 then local u = b + d * .5 rect(x, u, 16, y + g * .5 - u + 3, top) edge_(rb, x, b + 1.5 + d * .1, x1, e + 1.5 + d * .1, 4.5, top) else local m = b + d * .5 local u, v = max(b, m), max(m, e) rect(x, u, 8, y + g * .5 - u + 1, top) rect(x + 8, v, 8, z - v + 1, top) local w = abs(d) w, d = max(4.5, w * .5), 2 + w * .16 line(x, b + d, x1, e + d, w, top) end
         if y < 480 or z < 480 then
-          if g < 9 and g > -9 then rect(x, y + g * .25, 8, band, face) rect(x + 8, y + g * .75, 8, band, face) else for j = 0, 7 do rect(x + j * 2, y + g * (j * .125 + .06), 2, band + 4, face) end end
-          local v, l = y + g * .5 + band, max(sightLow, 345 + i * 2.4) if v < 480 then if v < l then rect(x, v, 16, l - v, deep) end if detail > 0 or abs(g) > 8 then line(x, y + band, x1, z + band, max(7, abs(g) * .5), face) end end
-          line(x, y + 1, x1, z + 1, 3.8, lit)
+          if g < 5 and g > -5 then rect(x, y + g * .5, 16, band, face) elseif g < 9 and g > -9 then rect(x, y + g * .25, 8, band, face) rect(x + 8, y + g * .75, 8, band, face) else for j = 0, 7 do rect(x + j * 2, y + g * (j * .125 + .06), 2, band + 4, face) end end
+          local v, l = y + g * .5 + band, max(sightLow, 345 + i * 2.4) if v < 480 then if v < l then rect(x, v, 16, l - v, deep) end if detail > 0 or abs(g) > 8 then edge_(rf, x, y + band, x1, z + band, max(7, abs(g) * .5), face) end end
+          edge_(rl, x, y + 1, x1, z + 1, 4.4, lit)
         end
       else                                                     -- here a chasm begins or ends
         local p, q = gapA[hit], gapB[hit]
         for s = 0, 1 do local l, r = s == 0 and x or max(x, q), s == 0 and min(x1, p) or x1 if r > l then local t = ((l + r) / 2 - x) / 16 local u, v = b + d * t, y + g * t rect(l, u, r - l, v - u + 1, top) rect(l, v, r - l, band, face) if v + band < 480 then rect(l, v + band, r - l, 480 - v - band, deep) end line(l + 1, v + 1, r - 1, v + 1, 3.6, lit) end end
       end
     end
+    ::done::
   end
+  if ax >= 0 then line(ax, ay + 2, bx, by + 2, 5.4, ac) end if px >= 0 then if detail > 0 then line(px, py + band, qx, qy + band, 7, face) end line(px, py + 1, qx, qy + 1, 4.4, pc) end
+  edge_(rb) edge_(rf) edge_(rl)
 end
 -- the broken edges of a chasm: every facet gets light from where the sun stands
 local DEPTH = { 0, 24, 66, 124, 200, 300, 440, 640 }
@@ -1156,8 +1179,8 @@ function coinAt(x, y, k, i)                                    -- a coin that tu
 end
 function instances(a, b)                                       -- small things all over the slope. None of them is stored: the number of a place decides what grows there
   if detail == 0 then return end local id = pmix < .5 and pa or pb local g1, g2, sh = tc(id == 4 and 0x4C8B3F or 0x8C8F86), tc(id == 4 and 0x7DB54E or 0xB9B3A2), mixc(col.top, col.face, .6)
-  for i = floor(a / 58), floor(b / 58), 3 - detail do local h = (i * 40503 + 977) % 65536 local x = i * 58 + h % 41 if not chasmAt(x) and not chasmAt(x + 30) and not chasmAt(x - 30) then
-    local t = h // 64 % 8 local sx, sy, k = pj(x, hs(x), h % 70 - 18)
+  for i = floor(a / 58), floor(b / 58), 3 - detail do local h = (i * 40503 + 977) % 65536 local t = h // 64 % 8 local x = i * 58 + h % 41 if (t < 5 or id ~= 4 or t == 7) and (t < 5 or sin(clock * 3 + h) > .4) and not chasmAt(x) and not chasmAt(x + 30) and not chasmAt(x - 30) then
+    local sx, sy, k = pj(x, hs(x), h % 70 - 18)
     if sx > -40 and sx < 840 and sy < 490 then
       if t < 2 then for j = -1, 1 do line(sx + j * 2 * k, sy + k, sx + j * 5 * k, sy - (7 + h % 5) * k, 1.6 * k, j == 0 and g2 or g1) end
       elseif t < 4 then local sl = slope(x) * 24 * k line(sx - 24 * k, sy - sl, sx + 24 * k, sy + sl, 2.6 * k, sh, .8)
@@ -1171,7 +1194,7 @@ function scene(dt)
   if shK > .03 then for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b + 160 then shadow(t.x, t.z, 58 * t.s, 15 * t.s) end end for i = 1, #rocks do local t = rocks[i] if not t.gone and t.x > a and t.x < b then shadow(t.x, 0, 26 * t.s, 24 * t.s) end end
     for i = 1, #beasts do local t = beasts[i] if t.x > a and t.x < b then shadow(t.x, t.z or 0, 30, 17) end end for i = 1, #ricks do local t = ricks[i] if t.x > a and t.x < b then shadow(t.x, 0, 58, 40) end end for i = 1, #rails do local q = rails[i] if q.kind == "ramp" and q.x1 > a and q.x0 < b then shadow(q.x1, 10, 80, 46) end end end
   if wet > .1 then puddles(a, b) end
-  for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), t.z) if x > -60 and x < 860 and k < 6 then local f = TREE[pmix < .5 and pa or pb] if sunK > .2 and detail > 0 then rim(f, x, y, k * t.s, t.k) end f(x, y + 2, k * t.s, t.k) end end end
+  for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), t.z) if x > -60 and x < 860 and k < 6 then local f = TREE[pmix < .5 and pa or pb] if sunK > .2 and detail > 1 then rim(f, x, y, k * t.s, t.k) end f(x, y + 2, k * t.s, t.k) end end end
   for i = 1, #chasms do local c = chasms[i] for s = 0, 2 do local q = c.x0 - 30 - s * 170 local x, y, k = pj(q, hs(q), 40) if x > -40 and x < 840 then line(x, y, x, y - 46 * k, 3 * k, tc(0x2F3440)) local on = (clock * 2.4 + s * .33) % 1 < .5 if on then glow(x, y - 50 * k, 0xFF4B3A, .8) end circle(x, y - 50 * k, 5 * k, on and 0xFF8A70 or tc(0x9C2C22)) end end end      -- red lights warn of a chasm
   for i = 1, #rails do drawRail(rails[i], pmix < .5 and pa or pb) end
   local px, py for i = 1, #trail do local t = trail[i] if t[2] then local x, y, k = pj(t[1], hs(t[1]), t[2]) if px and x > -30 then line(px, py, x, y, 4.5 * k * (.4 + i / #trail * .6), col.face) end px, py = x, y else px = nil end end
@@ -1254,7 +1277,10 @@ function drawWipe(dt)                                         -- airmail stripes
 end
 function fpsMark()
   FPN = FPN + 1 local n = now() if n - FPT >= 500 then FPS = min(99, floor(FPN * 1000 / (n - FPT) + .5)) FPN, FPT = 0, n
-    if S.gfx == 1 and st == "run" then if FPS < 57 then low_ = low_ + 1 if low_ > 2 and detail > 0 then detail = detail - 1 low_ = 0 end else low_ = max(0, low_ - 1) end end end
+    if S.gfx == 1 and st == "run" and cine.w == 0 then
+      if FPS < 29 then low_, high_ = low_ + 1, 0 if low_ > 3 and detail > 0 then detail = detail - 1 low_ = 0 if rose then stay, rose = detail, nil end end      -- went up too far: stay down for this time
+      elseif FPS > 42 then low_, high_ = 0, (high_ or 0) + 1 if high_ > 11 and detail < (stay or 2) then detail = detail + 1 high_ = 0 rose = true end
+      else low_ = max(0, low_ - 1) end end end
   if S.fps == 1 then local c = FPS >= 55 and 0x3DDC84 or FPS >= 40 and 0xFFC94D or 0xFF6B57 rrect(738, 456, 56, 19, 9, 0x1B2540) circle(748, 465.5, 3, c) text(FPS .. " fps", 789, 458, 12, 0xFFFFFF, "right") end
 end
 function pauseMark(x, y) rrect(x, y, 56, 56, 16, 0x14203A, .5) rect(x + 19, y + 17, 6, 22, 0xFFFFFF) rect(x + 31, y + 17, 6, 22, 0xFFFFFF) end
@@ -1365,7 +1391,7 @@ end
 function SCREENS.options()
   back1() sheet("Options")
   local rows = { { "Slow motion over gaps", "cine" }, { "Sound", "sound" }, { "Show pictures a second", "fps" } } for i, o in ipairs(rows) do local x, y = 60, 108 + (i - 1) * 46 text(o[1], x, y + 7, 20, NAVY) local on = S[o[2]] == 1 if tab(330, y, 84, 38, on and "On" or "Off", on and 0x2FA866 or 0xE3D8C4, on and 0xFFFFFF or NAVY, 17, nil, i * .05) then S[o[2]] = on and 0 or 1 keep() end end
-  text("Graphics", 450, 115, 20, NAVY) if tab(600, 108, 140, 38, ({ "Auto", "Rich", "Smooth" })[S.gfx], AIR, 0xFFFFFF, 17, nil, .1) then S.gfx = S.gfx % 3 + 1 detail = S.gfx == 3 and 0 or 2 keep() end text("Auto lowers detail to stay smooth", 450, 150, 15, GREY)
+  text("Graphics", 450, 115, 20, NAVY) if tab(600, 108, 140, 38, ({ "Auto", "Rich", "Smooth" })[S.gfx], AIR, 0xFFFFFF, 17, nil, .1) then S.gfx = S.gfx % 3 + 1 stay, rose = nil, nil detail = S.gfx == 3 and 0 or 2 keep() end text("Auto lowers detail to stay smooth", 450, 150, 15, GREY)
   text("Zen ride", 450, 190, 20, NAVY) text("No game over", 450, 214, 15, GREY) if tab(600, 188, 140, 42, "Start", AIR, 0xFFFFFF, 20, nil, .15) then begin(true) return end
   rect(60, 262, 680, 2, 0xE3D8C4)
   for i, s in ipairs { "Tap to jump. Hold in the air to turn a backflip, let go to land on the board.", "A clean landing after a big jump gives a boost. A crooked one is game over.", "Red lights mean a chasm: jump at the edge.", "Animals slow you down. Smash a rickshaw and its puller runs after you: stay fast!", "With a wingsuit and full Flow, tap in the air to glide." } do text(s, 60, 248 + i * 34, 17, i == 2 and RED or GREY) end
