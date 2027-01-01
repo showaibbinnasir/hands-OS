@@ -64,7 +64,7 @@ static int l_image(lua_State *L)
     pics += p->w * p->h * 4; if (pics > PICS) return luaL_error(L, "too many pictures");
     return 1;
 }
-static int l_image_gc(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); if (p->px) { pics -= p->w * p->h * 4; pic_free(p->px); p->px = NULL; } return 0; }
+static int l_image_gc(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); if (p->px) { dr_flush(); pics -= p->w * p->h * 4; pic_free(p->px); p->px = NULL; } return 0; }
 static int l_draw(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); if (p->px) dr_pict(p, 0, p->w, lroundf(num(L, 2)), lroundf(num(L, 3)), luaL_optnumber(L, 4, -1), alpha(L, 5)); return 0; }
 static int l_sprite(lua_State *L) { pict_t *p = luaL_checkudata(L, 1, "picture"); int n = num(L, 2), i = num(L, 3); if (p->px && n > 0 && i >= 0 && i < n) dr_pict(p, p->w / n * i, p->w / n, lroundf(num(L, 4)), lroundf(num(L, 5)), luaL_optnumber(L, 6, -1), alpha(L, 7)); return 0; }
 static int l_touches(lua_State *L) { for (int i = 0; i < F.n; i++) { lua_pushinteger(L, F.x[i] * 2); lua_pushinteger(L, F.y[i] * 2); } return F.n * 2; }
@@ -83,8 +83,8 @@ static int l_playsound(lua_State *L) { wave_t *w = luaL_checkudata(L, 1, "sound"
 static int l_stopsound(lua_State *L) { if (lua_isnoneornil(L, 1)) snd_clip_stop(NULL); else { wave_t *w = luaL_checkudata(L, 1, "sound"); if (w->p) snd_clip_stop(w->p); } return 0; }
 static int l_soundpos(lua_State *L) { wave_t *w = luaL_checkudata(L, 1, "sound"); float t = w->p ? snd_clip_at(w->p) : -1; if (t < 0) lua_pushnil(L); else lua_pushnumber(L, t); return 1; }
 static uint16_t *layer;                          // a copy of the picture, so an app can draw something once and bring it back quickly
-static int l_grab(lua_State *L) { (void)L; if (!layer) layer = BIG_REALLOC(NULL, 800 * 480 * 2); if (!layer) return luaL_error(L, "not enough memory"); COST(fill, 200000); memcpy(layer, g_scr, 800 * 480 * 2); return 0; }
-static int l_paste(lua_State *L) { (void)L; COST(fill, 200000); if (layer) memcpy(g_scr, layer, 800 * 480 * 2); return 0; }
+static int l_grab(lua_State *L) { (void)L; if (!layer) layer = BIG_REALLOC(NULL, 800 * 480 * 2); if (!layer) return luaL_error(L, "not enough memory"); COST(fill, 200000); dr_keep(layer, false); return 0; }
+static int l_paste(lua_State *L) { (void)L; COST(fill, 200000); if (layer) dr_keep(layer, true); return 0; }
 static int l_now(lua_State *L) { lua_pushinteger(L, plat_ms()); return 1; }
 static int l_night(lua_State *L) { lua_pushboolean(L, plat_night()); return 1; }
 static int l_save(lua_State *L) { size_t n; const char *s = luaL_checklstring(L, 1, &n); if (n > SAVE_MAX) return luaL_error(L, "there is too much to save"); if (n) plat_save(key, s, n); return 0; }
@@ -138,9 +138,10 @@ static void finish(void)                       // closes the app. What is left o
 {
     char m[120] = ""; if (!E.L) return;
     if (lua_gettop(E.L) > 0) snprintf(m, sizeof m, "%s", lua_tostring(E.L, -1) ? lua_tostring(E.L, -1) : "Something went wrong");
+    dr_flush();                                // the list may still need the pictures and the layer
     snd_clip_stop(NULL); lua_sethook(E.L, NULL, 0, 0); lua_close(E.L); E.L = NULL; free(layer); layer = NULL; if (m[0]) sorry(m);
 }
-void app_begin(const uint8_t *b, size_t n)
+static void begin(const uint8_t *b, size_t n)
 {
     B = b; BN = n; used = pics = waves = 0; snd_clip_stop(NULL); leave_ = false; F.n = 0; memset(&E, 0, sizeof E); app_ticks = 0;
     if (!hap_info(b, n, n, &I)) { sorry("The app is not complete. Remove it and install it again."); return; }
@@ -154,7 +155,7 @@ static bool setup_done(void)
     lua_sethook(E.L, watch, LUA_MASKCOUNT, HOOK); t0 = plat_ms(); lua_pushcfunction(E.L, setup); if (lua_pcall(E.L, 0, 0, 0)) { finish(); return false; }
     E.last = plat_ms(); return true;
 }
-bool app_step(void)                            // draws one picture. false: the app is over
+static bool step(void)
 {
     if (E.why[0]) return sorry_step();
     if (!setup_done()) return sorry_step();
@@ -169,4 +170,6 @@ bool app_step(void)                            // draws one picture. false: the 
     if (leave_) { finish(); return E.why[0] ? sorry_step() : false; }
     dr_back(E.back); return true;
 }
+void app_begin(const uint8_t *b, size_t n) { begin(b, n); dr_flush(); }
+bool app_step(void) { bool on = step(); dr_flush(); return on; }          // draws one picture. false: the app is over
 void app_play(const uint8_t *b, size_t n) { app_begin(b, n); do plat_present(); while (app_step()); finish(); }

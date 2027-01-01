@@ -56,4 +56,7 @@ void dr_tri(const float *p, uint32_t c, int a);
 void dr_text(const char *s, float x, float y, int size, uint32_t c, int align, int a);           // align: 0 left, 1 centre, 2 right
 int  dr_width(const char *s, int size);
 void dr_pict(const pict_t *p, int sx, int sw, int x, int y, int tint, int a);        // tint: -1 for its own colors
+void dr_keep(uint16_t *layer, bool back);          // copies the picture into the layer, or back
 void dr_back(bool pressed);
+void dr_flush(void);                               // all of these only note what to draw. This paints it, with both cores. Call it before the picture is shown, and before memory that a call used is freed
+extern uint32_t dr_wall, dr_busy;                  // for the log: microseconds of painting, and of work for it on both cores

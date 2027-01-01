@@ -31,7 +31,7 @@ static const uint16_t *turn_src; static bool turn_sharp;
 static volatile bool running; static volatile int which; static const char *problem;
 static struct { char path[80], name[32]; int vol; uint8_t *b; size_t n; } app; static bool is_app;
 static const char *g_name(void) { return is_app ? app.name : GAME[which].name; }
-static struct { int n; int64_t t0, turn, work, last; } st;
+static struct { int n; int64_t t0, turn, work, last; uint32_t wall, busy, slow; } st;
 
 /* ---- picture: 800x480 or 400x240, turned to fit the upright panel ---- */
 static void turn_cpu(const uint16_t *s, uint16_t *fb, bool full)
@@ -80,11 +80,13 @@ void plat_set_hires(bool on)
 }
 void plat_present(void)
 {
-    int64_t now = esp_timer_get_time(); st.work += now - st.last;
+    int64_t now = esp_timer_get_time(); st.work += now - st.last; if (now - st.last > st.slow) st.slow = now - st.last;
     if (++st.n == 600) {
         ESP_LOGI(TAG, "%s: %d fps, %d ms to draw, %d ms to turn, fast memory %d KB, main %d KB", g_name(), (int)(600 * 1000000LL / (now - st.t0)), (int)(st.work / 600000), (int)(st.turn / 600000),
             (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
-        st.n = 0; st.t0 = now; st.turn = st.work = 0;
+        if (is_app) ESP_LOGI(TAG, "%s: of that %d ms painting (%d ms of work, shared by two cores) and %d ms the app itself. Slowest picture %d ms", g_name(), (int)((dr_wall - st.wall) / 600000), (int)((dr_busy - st.busy) / 600000),
+            (int)((st.work - (dr_wall - st.wall)) / 600000), (int)(st.slow / 1000));
+        st.n = 0; st.t0 = now; st.turn = st.work = 0; st.slow = 0; st.wall = dr_wall; st.busy = dr_busy;
     }
     xSemaphoreTake(turn_done, portMAX_DELAY);
     turn_src = g_scr; turn_sharp = sharp; g_scr = g_scr == buf[0] ? buf[1] : buf[0];
@@ -175,7 +177,7 @@ static void play(void)
     game_snd_run(true);
     touch_state_t f; for (int i = 0; i < 100; i++) { plat_get_touch(&f); if (!f.n) break; vTaskDelay(pdMS_TO_TICKS(10)); }     // wait for the finger that opened it
     ESP_LOGI(TAG, "%s starts, %d KB main memory free", g_name(), (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
-    st.n = 0; st.turn = st.work = 0; st.t0 = st.last = esp_timer_get_time();
+    st.n = 0; st.turn = st.work = 0; st.slow = 0; st.wall = dr_wall; st.busy = dr_busy; st.t0 = st.last = esp_timer_get_time();
     patience(true);
     if (is_app) app_play(app.b, app.n); else GAME[which].run();
     patience(false);
