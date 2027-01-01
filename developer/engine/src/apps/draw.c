@@ -16,20 +16,25 @@ static inline uint16_t mix(uint16_t b, uint16_t f, int a)          // a: 0..255
     uint32_t k = (a + 4) >> 3, x = (b | (uint32_t)b << 16) & 0x07E0F81F, y = (f | (uint32_t)f << 16) & 0x07E0F81F;
     x = (x + (((y - x) * k) >> 5)) & 0x07E0F81F; return x | x >> 16;
 }
-static void span(int y, int x0, int x1, uint16_t c, int a)         // x1 not included
+static void run(int y, int x0, int x1, uint16_t c, int a)          // x1 not included. All of it must be on the screen
 {
-    if (y < 0 || y >= H) return;
-    if (x0 < 0) x0 = 0;
-    if (x1 > W) x1 = W;
     uint16_t *p = g_scr + y * W + x0, *e = g_scr + y * W + x1;
-    if (p >= e) return;
     if (a >= 252) {                                                // two at a time, in blocks of eight
-        COST(fill, e - p); uint32_t d = c | (uint32_t)c << 16; if ((uintptr_t)p & 2) *p++ = c;
+        uint32_t d = c | (uint32_t)c << 16; if (p < e && (uintptr_t)p & 2) *p++ = c;
         for (; p + 8 <= e; p += 8) { uint32_t *q = (uint32_t *)(void *)p; q[0] = d; q[1] = d; q[2] = d; q[3] = d; }
         while (p < e) *p++ = c;
         return;
     }
-    COST(mix, e - p); while (p < e) { *p = mix(*p, c, a); p++; }
+    while (p < e) { *p = mix(*p, c, a); p++; }
+}
+static void span(int y, int x0, int x1, uint16_t c, int a)
+{
+    if (y < 0 || y >= H) return;
+    if (x0 < 0) x0 = 0;
+    if (x1 > W) x1 = W;
+    if (x0 >= x1) return;
+    if (a >= 252) COST(fill, x1 - x0); else COST(mix, x1 - x0);
+    run(y, x0, x1, c, a);
 }
 static inline void dot(int x, int y, uint16_t c, float cover, int a) { COST(scan, 1); if ((unsigned)x >= W || (unsigned)y >= H || cover <= 0) return; uint16_t *p = g_scr + y * W + x; *p = mix(*p, c, cover >= 1 ? a : (int)(cover * a)); }
 /* ---- The list. An app's drawing calls are only written down here. dr_flush() paints them, in rows of STRIP lines that the two cores take one after the other.
@@ -49,7 +54,7 @@ typedef struct {
 IN_BIG static cmd_t list[CMDS]; static int ncmd;
 #ifndef APP_COST
 IN_BIG static uint16_t bin[STRIPS][CMDS]; static uint16_t nbin[STRIPS]; static int turn_;
-uint32_t dr_wall, dr_busy;                                         // microseconds: how long painting took, and what both cores worked for it
+uint32_t dr_wall, dr_busy, dr_calls;                                         // microseconds: how long painting took, and what both cores worked for it
 static uint32_t busy[2];
 #endif
 static cmd_t *add(int op, int y0, int y1, uint16_t k, int a)       // NULL: nothing of it is on the screen
@@ -63,6 +68,7 @@ static cmd_t *add(int op, int y0, int y1, uint16_t k, int a)       // NULL: noth
 #endif
     cmd_t *c = list + ncmd++; c->op = op; c->a = a; c->k = k; c->y0 = y0; c->y1 = y1; return c;
 }
+static inline void dab(int x, int y, uint16_t c, float cover, int a) { COST(scan, 1); uint16_t *p = g_scr + y * W + x; *p = mix(*p, c, cover >= 1 ? a : (int)(cover * a)); }        // a dot that is on the screen and not empty
 static bool sane(float v) { return v > -20000 && v < 20000; }      // also false for "not a number"
 void dr_cls(uint32_t c) { cmd_t *m = add(FILL, 0, H, to565(c), 255); if (m) { m->r.x0 = 0; m->r.x1 = W; } }
 void dr_grad(int x, int y, int w, int h, uint32_t a, uint32_t b) { if (h <= 0 || w <= 0) return; cmd_t *m = add(GRAD, y, LV_MIN(y + h, H), 0, 255); if (m) { m->g.x = x; m->g.y = y; m->g.w = w; m->g.h = h; m->g.a = a; m->g.b = b; } }
@@ -135,13 +141,22 @@ void dr_line(float x0, float y0, float x1, float y1, float t, uint32_t c, int a)
 static void p_line(const cmd_t *q, int j0, int j1)
 {
     const float x0 = q->f[0], y0 = q->f[1], x1 = q->f[2], y1 = q->f[3], r = q->f[4]; const uint16_t k = q->k; const int a = q->a;
-    float dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, len = sqrtf(l2);
-    float lx = LV_MIN(x0, x1) - r - 1, hx = LV_MAX(x0, x1) + r + 1;
+    const float dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, out = (r + .5f) * (r + .5f), full = r > .52f ? (r - .51f) * (r - .51f) : -1;        // closer than full is solid for certain
+    float lx = LV_MIN(x0, x1) - r - 1, hx = LV_MAX(x0, x1) + r + 1, lean = 0, half = 1e9f; if (fabsf(dy) > .01f) { lean = dx / dy; half = (r + .5f) * sqrtf(l2) / fabsf(dy) + 1.5f; }        // in each row only near the line
+#ifdef APP_COST
+    const float len = sqrtf(l2);
+#endif
     for (int j = j0; j < j1; j++) {
-        float a0 = lx, a1 = hx, py = j + .5f - y0;
-        if (fabsf(dy) > .01f) { float m = x0 + py * dx / dy, w = (r + 1) * len / fabsf(dy) + 1; a0 = LV_MAX(a0, m - w); a1 = LV_MIN(a1, m + w); }       // only near the line
-        COST(scan, LV_MAX(0, LV_MIN((int)a1 + 1, W) - LV_MAX((int)a0, 0)));
-        for (int i = LV_MAX((int)a0, 0), e = LV_MIN((int)a1 + 1, W); i < e; i++) { float px = i + .5f - x0, u = l2 > 0 ? (px * dx + py * dy) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u; float qx = px - u * dx, qy = py - u * dy, d = qx * qx + qy * qy; if (d < (r + .5f) * (r + .5f)) dot(i, j, k, r + .5f - sqrtf(d), a); }
+        const float py = j + .5f - y0, pd = py * dy;
+#ifdef APP_COST                                    // counted as if the whole neighbourhood were looked at, so the numbers stay comparable
+        { float a0 = lx, a1 = hx; if (fabsf(dy) > .01f) { float m = x0 + py * dx / dy, w = (r + 1) * len / fabsf(dy) + 1; a0 = LV_MAX(a0, m - w); a1 = LV_MIN(a1, m + w); } COST(scan, LV_MAX(0, LV_MIN((int)a1 + 1, W) - LV_MAX((int)a0, 0))); }
+#endif
+        const float m = x0 + py * lean; int i = LV_MAX((int)LV_MAX(lx, m - half), 0), e = LV_MIN((int)LV_MIN(hx, m + half) + 1, W);
+        /* The distance to a line has one valley per row. So from the left and from the right only as far as the line is solid, a little more than exactly, and everything between is solid too. */
+#define COVER(i, todo) { float px = i + .5f - x0, u = l2 > 0 ? (px * dx + pd) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u; float qx = px - u * dx, qy = py - u * dy, d = qx * qx + qy * qy; if (d < full) todo; if (d < out) { float cv = r + .5f - sqrtf(d); if (cv > 0) dab(i, j, k, cv, a); else COST(scan, 1); } }
+        for (; i < e; i++) COVER(i, break)
+        for (; i < e; e--) COVER(e - 1, break)
+        if (i < e) { COST(scan, e - i); run(j, i, e, k, a); }
     }
 }
 void dr_tri(const float *p, uint32_t c, int a)
@@ -155,7 +170,20 @@ void dr_tri(const float *p, uint32_t c, int a)
 static void p_tri(const cmd_t *m, int y0, int y1)
 {
     float n[3][3]; memcpy(n, m->f, sizeof n); const int x0 = m->x0, x1 = m->x1, a = m->a; const uint16_t k = m->k;
-    for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) { COST(scan, 1); float d = 1; for (int q = 0; q < 3; q++) d = LV_MIN(d, n[q][0] * (i + .5f) + n[q][1] * (j + .5f) + n[q][2]); if (d > 0) dot(i, j, k, d, a); }
+    float g[3], ig[3]; for (int q = 0; q < 3; q++) { g[q] = n[q][0]; ig[q] = fabsf(g[q]) > 1e-6f ? 1 / g[q] : 0; }
+    for (int j = y0; j < y1; j++) {
+        COST(scan, x1 - x0); float lo = x0, hi = x1, in0 = x0, in1 = x1;        // lo..hi: where there can be anything. in0..in1: solid for certain
+        for (int q = 0; q < 3; q++) {
+            const float c = n[q][1] * (j + .5f) + n[q][2] + g[q] * .5f, v0 = (-.02f - c) * ig[q], v1 = (1.02f - c) * ig[q];
+            if (ig[q] > 0) { lo = LV_MAX(lo, v0 - 1); in0 = LV_MAX(in0, v1 + 1); } else if (ig[q] < 0) { hi = LV_MIN(hi, v0 + 2); in1 = LV_MIN(in1, v1 - 1); } else { if (c < -.02f) hi = lo; if (c < 1.02f) in1 = in0; }
+        }
+        if (!(lo < hi)) continue;
+        int a0 = lo, a1 = LV_MIN((int)hi + 1, x1), b0 = a1, b1 = a1; if (in0 < in1) { b0 = LV_MIN((int)in0 + 1, a1); b1 = LV_MAX((int)in1, b0); if (b1 > a1) b1 = a1; }
+#define EDGE(i) { float d = 1; for (int q = 0; q < 3; q++) d = LV_MIN(d, n[q][0] * (i + .5f) + n[q][1] * (j + .5f) + n[q][2]); if (d > 0) dab(i, j, k, d, a); }
+        for (int i = a0; i < b0; i++) EDGE(i)
+        if (b0 < b1) { COST(scan, b1 - b0); run(j, b0, b1, k, a); }
+        for (int i = b1; i < a1; i++) EDGE(i)
+    }
 }
 /* ---- letters: straight from the fonts built into hands OS ---- */
 static const lv_font_t *face(int s)
@@ -233,7 +261,7 @@ static void hand(int part)                         // one core: takes the next s
 void dr_flush(void)
 {
     if (!ncmd) return;
-    uint32_t t = plat_us(); turn_ = 0; plat_dual(hand); dr_wall += plat_us() - t; dr_busy += busy[0] + busy[1];
+    uint32_t t = plat_us(); turn_ = 0; plat_dual(hand); dr_wall += plat_us() - t; dr_busy += busy[0] + busy[1]; dr_calls += ncmd;
     ncmd = 0; memset(nbin, 0, sizeof nbin);
 }
 #endif

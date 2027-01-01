@@ -59,4 +59,4 @@ void dr_pict(const pict_t *p, int sx, int sw, int x, int y, int tint, int a);   
 void dr_keep(uint16_t *layer, bool back);          // copies the picture into the layer, or back
 void dr_back(bool pressed);
 void dr_flush(void);                               // all of these only note what to draw. This paints it, with both cores. Call it before the picture is shown, and before memory that a call used is freed
-extern uint32_t dr_wall, dr_busy;                  // for the log: microseconds of painting, and of work for it on both cores
+extern uint32_t dr_wall, dr_busy, dr_calls;        // for the log: microseconds of painting, of work for it on both cores, and the number of things drawn

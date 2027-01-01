@@ -31,7 +31,7 @@ static const uint16_t *turn_src; static bool turn_sharp;
 static volatile bool running; static volatile int which; static const char *problem;
 static struct { char path[80], name[32]; int vol; uint8_t *b; size_t n; } app; static bool is_app;
 static const char *g_name(void) { return is_app ? app.name : GAME[which].name; }
-static struct { int n; int64_t t0, turn, work, last; uint32_t wall, busy, slow; } st;
+static struct { int n; int64_t t0, turn, work, last; uint32_t wall, busy, slow, paint, calls, disk, w1, c1, d1; } st; static uint32_t nv_us;       // slow: the slowest picture, and what it was busy with. w1, c1, d1: the counters when this picture began
 
 /* ---- picture: 800x480 or 400x240, turned to fit the upright panel ---- */
 static void turn_cpu(const uint16_t *s, uint16_t *fb, bool full)
@@ -80,18 +80,18 @@ void plat_set_hires(bool on)
 }
 void plat_present(void)
 {
-    int64_t now = esp_timer_get_time(); st.work += now - st.last; if (now - st.last > st.slow) st.slow = now - st.last;
+    int64_t now = esp_timer_get_time(); st.work += now - st.last; if (now - st.last > st.slow) { st.slow = now - st.last; st.paint = dr_wall - st.w1; st.calls = dr_calls - st.c1; st.disk = nv_us - st.d1; }
     if (++st.n == 600) {
         ESP_LOGI(TAG, "%s: %d fps, %d ms to draw, %d ms to turn, fast memory %d KB, main %d KB", g_name(), (int)(600 * 1000000LL / (now - st.t0)), (int)(st.work / 600000), (int)(st.turn / 600000),
             (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024, (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
-        if (is_app) ESP_LOGI(TAG, "%s: of that %d ms painting (%d ms of work, shared by two cores) and %d ms the app itself. Slowest picture %d ms", g_name(), (int)((dr_wall - st.wall) / 600000), (int)((dr_busy - st.busy) / 600000),
-            (int)((st.work - (dr_wall - st.wall)) / 600000), (int)(st.slow / 1000));
+        if (is_app) ESP_LOGI(TAG, "%s: of that %d ms painting (%d ms of work, shared by two cores) and %d ms the app itself. Slowest picture %d ms: %d painting %d things, %d saving", g_name(), (int)((dr_wall - st.wall) / 600000), (int)((dr_busy - st.busy) / 600000),
+            (int)((st.work - (dr_wall - st.wall)) / 600000), (int)(st.slow / 1000), (int)(st.paint / 1000), (int)st.calls, (int)(st.disk / 1000));
         st.n = 0; st.t0 = now; st.turn = st.work = 0; st.slow = 0; st.wall = dr_wall; st.busy = dr_busy;
     }
     xSemaphoreTake(turn_done, portMAX_DELAY);
     turn_src = g_scr; turn_sharp = sharp; g_scr = g_scr == buf[0] ? buf[1] : buf[0];
     xSemaphoreGive(turn_req);
-    st.last = esp_timer_get_time();
+    st.w1 = dr_wall; st.c1 = dr_calls; st.d1 = nv_us; st.last = esp_timer_get_time();
 }
 uint32_t plat_ms(void) { return esp_timer_get_time() / 1000; }
 uint32_t plat_us(void) { return esp_timer_get_time(); }
@@ -129,7 +129,7 @@ static void nv_run(void *a)
     }
     xSemaphoreGive(nv_done);
 }
-static bool nv_do(const char *k, void *p, size_t n, bool save) { nv.key = k; nv.p = p; nv.n = n; nv.save = save; if (esp_timer_start_once(nv_t, 0) != ESP_OK) return false; xSemaphoreTake(nv_done, portMAX_DELAY); return nv.ok; }
+static bool nv_do(const char *k, void *p, size_t n, bool save) { uint32_t t = plat_us(); nv.key = k; nv.p = p; nv.n = n; nv.save = save; if (esp_timer_start_once(nv_t, 0) != ESP_OK) return false; xSemaphoreTake(nv_done, portMAX_DELAY); nv_us += plat_us() - t; return nv.ok; }
 bool plat_load(const char *k, void *p, size_t n) { return nv_do(k, p, n, false); }
 void plat_save(const char *k, const void *p, size_t n) { nv_do(k, (void *)p, n, true); }
 int plat_load_any(const char *k, void *p, size_t max) { nv_do(k, p, max, false); return nv.got; }
@@ -177,7 +177,7 @@ static void play(void)
     game_snd_run(true);
     touch_state_t f; for (int i = 0; i < 100; i++) { plat_get_touch(&f); if (!f.n) break; vTaskDelay(pdMS_TO_TICKS(10)); }     // wait for the finger that opened it
     ESP_LOGI(TAG, "%s starts, %d KB main memory free", g_name(), (int)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
-    st.n = 0; st.turn = st.work = 0; st.slow = 0; st.wall = dr_wall; st.busy = dr_busy; st.t0 = st.last = esp_timer_get_time();
+    st.n = 0; st.turn = st.work = 0; st.slow = 0; st.wall = st.w1 = dr_wall; st.busy = dr_busy; st.c1 = dr_calls; st.d1 = nv_us; st.t0 = st.last = esp_timer_get_time();
     patience(true);
     if (is_app) app_play(app.b, app.n); else GAME[which].run();
     patience(false);
