@@ -226,7 +226,19 @@ local function light()
   col.cap = mixc(col.top, col.far, .3) col.water = mixc(s2, col.mid, .22)
   col.ice, col.ice2, col.wall = mixc(mixc(0x3E6FA3, amb, k), col.deep, .2), mixc(0x173456, amb, k), mixc(mixc(0x7FB0D8, amb, k), col.deep, .3)
   memo, hazy, lamp = {}, {}, {}
+  -- The sun: how strong, what color, and where a shadow goes for every unit of height. Low sun, long shadows
+  local d = min(1, day / .64) local up = sin(d * pi) sunX = 400 + d * 250 local dim = weather == "clear" and 1 or 1 - wamt * .9
+  sunK = day < .64 and min(1, day * 22 + .25, (.64 - day) * 11) * dim or 0 sunC = mixc(0xFFF1CC, 0xFF9450, max(0, abs(d - .5) * 2.6 - .35)) low = (1 - up) * sunK
+  if sunK > .05 then shK, shX, shZ = sunK * (.17 + low * .1), -(.6 + d * .6) * min(3.2, .8 / (up + .12)), -min(.8, .25 / (up + .1)) else shK, shX, shZ = (day > .74 and day < .96 and .1 or 0) * dim, -1, -.5 end
+  -- Fog the way light does it: thick low down, thin high up, and brighter where you look towards the sun
+  wet = max(0, min(1, (wet or 0) + ((weather == "rain" or weather == "storm") and wamt > .3 and .03 or -.02)))
+  fogK = min(1, .34 + low * .3 + fog * .6 + wet * .1) local base = mixc(haze, 0xFFFFFF, .2 * (1 - k)) local sky_ = mixc(s2, col.top, .3)
+  for i = 0, 50 do local a = (i * 16 - sunX) / 400 local g = .36 / (1 + .36 - 1.2 / sqrt(1 + a * a)) ^ 1.5 * .21      -- forward scattering, as in real mist
+    fogC[i] = mixc(base, sunC, min(.72, g * sunK * (.25 + low * .75))) midC[i] = mixc(col.mid, fogC[i], min(.9, .14 + fogK * .2 + g * low * .3)) lowC[i] = mixc(col.mid, fogC[i], min(.96, .34 + fogK * .62))
+    farC[i] = mixc(col.far, fogC[i], g * low * .5) lowF[i] = mixc(col.far, fogC[i], min(.95, .45 + fogK * .55))
+    topC[i] = mixc(mixc(col.top, sunC, min(.5, g * sunK * (.12 + low * .55))), sky_, wet * .38) litC[i] = mixc(topC[i], mixc(0xFFFFFF, sunC, low), .35 + low * .3) end
 end
+farC, lowF, fogC, midC, lowC, topC, litC, sunK, sunC, low, shK, shX, shZ, fogK, wet, sunX = {}, {}, {}, {}, {}, {}, {}, 0, 0xFFFFFF, 0, 0, 0, 0, .3, 0, 400
 local WX = { snow = { "clear", "snow", "snow", "blizzard", "fog", "clear" }, rain = { "clear", "rain", "storm", "fog", "clear", "clear" } }
 local function sky(dt)
   day = (day + dt / DAY) % 1
@@ -294,6 +306,11 @@ local function ridges()
   end
 end
 -- in a change of place the old hills sink away, and the new ones rise
+function mistTo(top, low_y, a, b)                              -- like fillTo, but it sinks into the fog further down
+  for i = 0, 49 do local y, e, l = top[i], top[i + 1], min(480, max(low_y[i], low_y[i + 1]) + 2) if y < l or e < l then
+    local x, d = i * 16, e - y if d < 9 and d > -9 then grad(x, y + d * .25, 8, l - y - d * .25, a[i], b[i]) grad(x + 8, y + d * .75, 8, l - y - d * .75, a[i], b[i]) else for j = 0, 3 do local q = y + d * (j * .25 + .125) if q < l then grad(x + j * 4, q, 4, l - q, a[i], b[i]) end end end
+    if detail > 0 or abs(d) > 5 then line(x, y + 2, x + 16, e + 2, max(4.5, abs(d) * .28), a[i]) end end end
+end
 local function hills(out, layer, scroll, base, scale)
   local t, m = RID[pmix < .5 and pa or pb][layer], ease(abs(pmix * 2 - 1)) * scale local s, q = scroll / 8, 2 / scale
   if t.step then for i = 0, 51 do out[i] = base - t[floor(s + i * q) & 255] * m end return end
@@ -404,6 +421,18 @@ end
 
 lastPlace = 0                                                 -- how many places are behind us in this ride
 farLow = {} for i = 0, 51 do farLow[i] = 334 end
+function wisps(layer)                                         -- 1 behind the hills, 2 in front of them, 3 in front of everything
+  local lift, thick = (OY - 300) * .2, weather == "fog" and wamt or 0 local n = layer == 3 and floor(thick * (1 + detail) + .2) or detail > 0 and (layer == 2 and 1 + (detail > 1 and fogK > .55 and 1 or 0) or 1) or 0
+  local par, y0, a = ({ .14, .3, 1.25 })[layer], ({ 262, 306, 318 })[layer], ({ .6, .55, .62 })[layer] * (layer == 3 and thick or min(1, .25 + fogK))
+  for i = 1, n do local x = (i * 431 + layer * 190 - CX * par + clock * (5 + i * 3)) % 1112 - 312 local y = y0 + lift + i * 37 % 58 + sin(clock * .3 + i) * 5 if layer == 2 then y = max(y, MT[max(0, min(50, floor((x + 156) / 16)))] + 4) end if x < 790 then if layer < 3 then mistLow = max(mistLow, y + 64) end draw(IM.fog, x, y, fogC[max(0, min(50, floor((x + 156) / 16)))], a) end end
+end
+-- Things very close to the camera rush by, out of focus. They stay low, or are thin, so they never hide what is coming
+NEAR = { 0x3B3350, 0x1F4450, 0x1D2530, 0x1F5A34, 0x252A3C }
+function nearBy()
+  if detail == 0 or ZOOM > 1 or st == "menu" then return end local id, c = pmix < .5 and pa or pb, nil local p = CX * 1.75
+  for i = floor((p - 200) / 2300), floor((p + 800) / 2300) do local h = (i * 40503 + 1213) % 65536 local x = i * 2300 + h % 900 - p if x > -125 and x < 805 then c = c or mixc(mixc(NEAR[id], col.amb, col.k * .7), fogC[25], .1 + fogK * .14)
+    if h % 5 < 3 then sprite(IM.near, 5, id - 1, x, 372 + h % 24, c, .93) else line(x, -10, x + (id == 4 and 14 or 0), 490, 20, c, .4) line(x, -10, x + (id == 4 and 14 or 0), 490, 12, c, .9) end end end
+end
 local function backdrop()
   local a = cam.yaw local grow_, push = 1 + max(0, ZOOM - .85) * .16, a * 330 local lift = (OY - 300) * .2 + (cam.pitch - .24) * 120 + min(60, max(0, hs(CX) - CY - 60) * .22)      -- high up, the land sinks away
   hills(MT, 2, CX * .24 + push * 1.3, 352 + lift, grow_)
@@ -415,21 +444,23 @@ local function backdrop()
     grad(0, 0, 800, 344, col.s1, skyLow)
     if dark > 0 then for i = 1, 46 do local s = star[i] rect(s[1], s[2], s[3], s[3], 0xFFF6DC, dark * (.5 + i % 5 * .1)) end end
     if day > .74 and day < .97 then local t = (day - .74) / .23 local x, y = 330 + t * 260, 170 - sin(t * pi) * 80 draw(IM.glow, x - 56, y - 56, 0xBFD0FF, .55) circle(x, y, 23, 0xF4EFD9) circle(x + 9, y - 5, 19, mixc(col.s1, col.s2, y / 330))
-    elseif day < .64 then local t = day / .64 local x, y = 400 + t * 250, 270 - sin(t * pi) * 150 local c = mixc(0xFFF4CC, 0xFF9A5A, max(0, abs(t - .5) * 3 - .6)) sunX = x if weather == "clear" or wamt < .5 then draw(IM.glow, x - 56, y - 56, c, 1) draw(IM.glow, x - 56, y - 56, c, .6) circle(x, y, 27, 0xFFFBE8) end end
+    elseif day < .64 then local t = day / .64 local x, y = 400 + t * 250, 270 - sin(t * pi) * 150 local c = mixc(0xFFF4CC, 0xFF9A5A, max(0, abs(t - .5) * 3 - .6)) if weather == "clear" or wamt < .5 then draw(IM.glow, x - 56, y - 56, c, 1) draw(IM.glow, x - 56, y - 56, c, .6) circle(x, y, 27, 0xFFFBE8) end end
     if bow > 0 then local q = min(1, bow / 3, (14.5 - bow) / 2) * .4 for i = 1, 5 do ring(520, 400, 312 - i * 8, 8, BOW[i], q) end end
     -- mountains, with snow on the high ones
     hills(AT, 1, id * 97, 322, 1)
     if tb[1].step then blocks(1, id * 97, 322, 1, farLow, col.far)
-    elseif id == 2 then for i = 0, 50 do local h = (268 - AT[i]) * .5 KT[i] = AT[i] + (h > 0 and h + (i * 7 % 3 - 1) * min(8, h * .4) or 0) end fillTo(AT, KT, col.cap) fillTo(KT, farLow, col.far)
-    else fillTo(AT, farLow, col.far) end
+    elseif id == 2 then for i = 0, 50 do local h = (268 - AT[i]) * .5 KT[i] = AT[i] + (h > 0 and h + (i * 7 % 3 - 1) * min(8, h * .4) or 0) end fillTo(AT, KT, col.cap) mistTo(KT, farLow, farC, lowF)
+    else mistTo(AT, farLow, farC, lowF) end
     -- a lake, and everything behind it upside down in the water
     for i = 0, 49 do rect(i * 16, 334, 16, 16 + i * 2.4, col.water) end local c = mixc(col.water, col.far, .55)
     if tb[1].step then for _, b in ipairs(tb[1].step) do local x = (b[1] - id * 97) % 2048 if x > 800 then x = x - 2048 end if x + b[2] > 0 then local h = min(44, b[3] * .42 * sink) rect(x, 334, b[2] + 1, h, c) if col.k > .3 and b[1] % 3 == 0 then rect(x + 5, 337, 3, h * .7, 0xFFD98A, .45) end end end
     else for i = 0, 49 do local h = min(44, (334 - AT[i]) * .42) if h > 0 then rect(i * 16, 334, 16, h, c) end end end
     for i = 0, 11 do rect((i * 137) % 830 - 20, 340 + i * 11 % 36, 26 + i * 7 % 24, 1.6, col.s2, .8) end
+    if low > .25 and weather == "clear" then local y = 270 - sin(min(1, day / .64) * pi) * 150 for i = 0, 4 do local a = .42 + i * .55 + sin(i * 5) * .1 local z = 300 / max(.5, sin(a)) tri(sunX, y, sunX + cos(a) * z, y + sin(a) * z, sunX + cos(a + .15) * z, y + sin(a + .15) * z, sunC, .11 * low) end end
     for i = 0, 49 do local y = 344 + i * 2.4 rect(i * 16, y, 16, 480 - y, skyDeep) end      -- low down it is always inside the mountain
     grab()
   else paste() end
+  nightSky()
   for i = 0, 49 do local v, l = MT[i], 344 + i * 2.4 if BT[i] < v then v = BT[i] end if v > l - 4 then rect(i * 16, l, 16, v - l + 20, col.water) end end
   if day < .64 and weather == "clear" and detail > 0 then for i = 0, 5 do local w = 30 - i * 4 + sin(clock * 3 + i * 2) * 8 rect(sunX - w, 338 + i * 7, w * 2, 2.5, 0xFFF3CF, .75) end end
   if shoot then local t = 1 - shoot[4] / .7 local x, y = shoot[1] - shoot[3] * t, shoot[2] + shoot[3] * .45 * t line(x, y, x + 46 * (1 - t) + 8, y - 21 * (1 - t) - 4, 2.5, 0xFFFFFF, 1 - t) end
@@ -441,7 +472,9 @@ local function backdrop()
   for _, s in ipairs(list) do local x if list.per then x = s[1] - 300 - (CX - (lastPlace + (pmix < .5 and 0 or 1)) * PLACE_LEN * 32) * sp - push * 1.15 else x = (s[1] - CX * sp - push * 1.15) % per - 300 end if x > -330 and x < 1130 then
     if s[5] then sightLow = min(480, max(sightLow, 344 + lift + s[5] * grow_)) end
     s[2](x, 344 + lift + (1 - sink) * 260, grow_, c, d) if col.k > .3 then glow(x, 312 + lift, 0xFFC27A, (col.k - .3) * 1.7 * sink, true) end end end
-  if tb[2].step then blocks(2, CX * .24 + push * 1.3, 352 + lift, grow_, BT, col.mid) else fillTo(MT, BT, col.mid) end
+  mistLow = 0 wisps(1)
+  if tb[2].step then blocks(2, CX * .24 + push * 1.3, 352 + lift, grow_, BT, col.mid) else mistTo(MT, BT, midC, lowC) end
+  wisps(2) sightLow = min(480, max(sightLow, mistLow))
 end
 local gapA, gapB = {}, {}
 local function ground()
@@ -460,9 +493,9 @@ local function ground()
     end
   end
   -- the piste itself: a strip that goes away from us, then the cut side of the slope
-  local top, face, deep, band, lit = col.top, col.face, skyDeep, 44 * ZOOM, mixc(col.top, 0xFFFFFF, .35)
+  local top, face, deep, band, lit = col.top, col.face, skyDeep, 44 * ZOOM, nil
   for i = 0, 49 do
-    local x, y, z, b, e = i * 16, FT[i], FT[i + 1], BT[i], BT[i + 1] local x1, hit = x + 16, false
+    top, lit = topC[i], litC[i] local x, y, z, b, e = i * 16, FT[i], FT[i + 1], BT[i], BT[i + 1] local x1, hit = x + 16, false
     for j = 1, n do if x1 > gapA[j] and x < gapB[j] then hit = j end end
     if b < 480 or e < 480 then
       local d, g = e - b, z - y
@@ -543,6 +576,21 @@ function drawRamp(q, id)
   for _, j in ipairs { 3, 5 } do local a, b, c, d = N[j], F[j], N[j + 1], F[j + 1] local mx, my = (c[1] + d[1]) / 2, (c[2] + d[2]) / 2 local w = tc(id == 5 and 0x2B3344 or RED) line((a[1] * 3 + b[1]) / 4, (a[2] * 3 + b[2]) / 4, mx, my, 3.5, w) line((a[1] + b[1] * 3) / 4, (a[2] + b[2] * 3) / 4, mx, my, 3.5, w) end      -- arrows
   for i = 0, 1 do local p = i == 0 and F[n] or N[n] local k = N[n][3] local x, y = p[1], p[2] line(x, y, x, y - 52 * k, 3 * k, post) local w = sin(clock * 7 + i) * 4 * k tri(x, y - 52 * k, x - 27 * k, y - 43 * k + w, x, y - 33 * k, i == 0 and tc(0x2F5F96) or tc(RED)) if col.k > .3 then glow(x, y - 54 * k, 0xFFB45A, .6) end end      -- two flags at the lip
 end
+-- A thing seen against the sun gets a bright edge: first all of it in the color of the light, a little towards the sun, then the thing itself
+RIM = setmetatable({}, { __index = function() return rimC end })
+function rim(f, x, y, k, v) local m, g, q = memo, glows, mixc(0xFFFFFF, sunC, .35 + low * .6) rimC = mixc(col.top, q, sunK * .9) memo = RIM glows = 99 f(x + 2, y + .6, k, v) memo = m glows = g end
+function shadow(x, z, h, w, a)
+  if chasmAt(x) then return end local u, v = x + shX * h, max(ZF + 3, z + shZ * h) if chasmAt(u) then return end
+  local px, py, k = pj(x, hs(x), z) local qx, qy = pj(u, hs(u), v) if px < -60 and qx < -60 or qx > 860 then return end
+  a = shK * (a or 1) w = w * k * .24 local m = max(1.2, w * .3) local ux, uy = qx + (px - qx) * .36, qy + (py - qy) * .36
+  tri(px, py - m, px, py + m, ux, uy - w, 0x1B2550, a) tri(px, py + m, ux, uy - w, ux, uy + w, 0x1B2550, a) tri(ux, uy - w, ux, uy + w, qx, qy - w * .4, 0x1B2550, a * .8) tri(ux, uy + w, qx, qy - w * .4, qx, qy + w * .4, 0x1B2550, a * .8)
+end
+function puddles(a, b)                                         -- rain leaves mirrors on the slope: the sky lies in them, and drops make rings
+  for i = floor(a / 150), floor(b / 150) do local h = (i * 40503 + 977) % 65536 local x = i * 150 + h % 90 if not chasmAt(x) and not chasmAt(x + 50) and not chasmAt(x - 50) then
+    local z = h // 64 % 60 - 14 local sl, w = slope(x), (20 + h // 7 % 22) * wet local l, m, k = pj(x - w, hs(x) - sl * w, z) local u, v = pj(x + w, hs(x) + sl * w, z) if u > -20 and l < 820 then
+      line(l, m, u, v, 8 * k, mixc(col.s2, col.face, .25)) line(l + 5 * k, m - k + sl * 5 * k, (l + u) / 2, (m + v) / 2 - k, 2.4 * k, 0xFFFFFF, .7)
+      if wamt > .3 and weather ~= "clear" then local t = (clock * 1.9 + h % 97 / 97) % 1 ring((l + u) / 2, (m + v) / 2, (2 + t * 9) * k, 1.3, 0xFFFFFF, .7 - t * .7) end end end end
+end
 local function drawRail(r, id)
   local x0, y0, k = pj(r.x0, r.y0, 6) local x1, y1, k1 = pj(r.x1, r.y1, 6) if x1 < -40 or x0 > 840 then return end
   if r.kind == "ramp" then drawRamp(r, id) return end
@@ -584,10 +632,15 @@ function scarf(l, w, sx)                                       -- sx: from world
     if px then local c = tr((i // (#l > 9 and 2 or 1)) % 2 == 0 and TEAL or GOLD) line(px, py, x, y, w, c) if w > 12 then line(px, py - w * .27, x, y - w * .27, w * .18, 0xFFFFFF, .16) line(px, py + w * .3, x, y + w * .3, w * .16, 0x0A2030, .2) end end px, py = x, y end
 end
 scarfM = nil
-function shaded(img, n, i, x, y, a) sprite(img, n, i, x, y, -1, a) if col.k > .12 then sprite(img, n, i, x, y, col.amb, (a or 1) * col.k * .52) end end
+function shaded(img, n, i, x, y, a) if sunK > .15 then sprite(img, n, i, x + 2, y - 1, mixc(0xFFFFFF, sunC, .4 + low * .6), sunK * .85) end sprite(img, n, i, x, y, -1, a) if col.k > .12 then sprite(img, n, i, x, y, col.amb, (a or 1) * col.k * .52) end end
 -- The same rider as a mesh of coloured triangles: it can be drawn at any size and angle, so the camera can go close without leaving the ride
+function lightMesh(M, A, n)
+  if not M.n then M.n = {} local V, T = M.v, M.t for i = 1, #T, 4 do local a, b, c = T[i] * 3 - 2, T[i + 1] * 3 - 2, T[i + 2] * 3 - 2 local ux, uy, uz, wx, wy, wz = V[b] - V[a], V[b + 1] - V[a + 1], V[b + 2] - V[a + 2], V[c] - V[a], V[c + 1] - V[a + 1], V[c + 2] - V[a + 2] local nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx local l = sqrt(nx * nx + ny * ny + nz * nz) + .01 if nz < 0 then l = -l end M.n[#M.n + 1] = nx / l M.n[#M.n + 1] = ny / l end end
+  local key = day // .03 + floor(col.k * 12) * 100 + floor(sunK * 8) * 3000 + floor(A * 2.4 + .5) * 50000 if M.lit ~= key then M.lit, M.at = key, 4 M.c = M.c or {} end if M.at then local to = min(#M.t, M.at + n * 4) local N, h = M.n, sin(min(1, day / .64) * pi) * .8 + .15 local lx, ly = cos(A) * .7 - sin(A) * h, sin(A) * .7 + cos(A) * h
+    for i = M.at, to, 4 do local c = mixc(M.t[i], col.amb, col.k * .52) if sunK > .1 then local f = N[i // 2 - 1] * lx + N[i // 2] * ly if f > .35 then c = mixc(c, mixc(0xFFFFFF, sunC, .4 + low * .5), min(.6, (f - .35) * 1.1) * sunK) elseif f < -.2 then c = mixc(c, 0x1B2550, min(.22, -f * .25) * sunK) end end M.c[i // 4] = c M.at = i + 4 end if M.at > #M.t then M.at = nil end end
+end
 function drawMesh(M, x, y, k, A, yaw)                         -- k: pixels for one millimetre
-  if M.lit ~= day // .02 + col.k then M.lit = day // .02 + col.k M.c = {} for i = 4, #M.t, 4 do M.c[i // 4] = mixc(M.t[i], col.amb, col.k * .52) end end
+  lightMesh(M, A, 150)
   local V, T, C, X, Y = M.v, M.t, M.c, M.X, M.Y if not X then X, Y = {}, {} M.X, M.Y = X, Y end
   local c, s, cy, sy = cos(A) * k, sin(A) * k, cos(yaw), sin(yaw) * k local a, b, d, e = c * cy, -s * cy, s, c local n = 0
   if M == MA then line(x - 600 * a - 428 * b, y + 600 * d + 428 * e, x + 512 * a - 305 * b, y - 512 * d + 305 * e, 24 * k, tr(0xA87A30)) end
@@ -720,9 +773,10 @@ function herd(g)                                               -- what the anima
   end
   for i = 1, #birds do local b = birds[i] if b.t then b.t = b.t + g elseif b.x - r.x < 260 then b.t = 0 if i % 3 == 0 then snd(1900, 2500, 60, .2, .06) end end end
 end
+function nearChasm(x) for i = 1, #chasms do local d = chasms[i].x0 - x if d > 0 and d < 1350 then return true end end return false end      -- nothing may block the run-up
 function rolling(g)
   local r = R for i = #balls, 1, -1 do local b = balls[i] local d = b.x - r.x
-    if d < 900 * pace then b.v = toward(b.v, chasmAt(b.x + 90) and 0 or 150 * pace, g * 1.4) b.x = b.x + b.v * g b.a = b.a + b.v * g / 21 if g > 0 and rnd() < g * 14 and d < 700 then puff(b.x - 14, hs(b.x), 0, b.v * .3, -rnd(20, 90), 2.4) end end
+    if d < 900 * pace then b.v = toward(b.v, nearChasm(b.x) and 0 or 150 * pace, g * 1.4) b.x = b.x + b.v * g b.a = b.a + b.v * g / 21 if g > 0 and rnd() < g * 14 and d < 700 then puff(b.x - 14, hs(b.x), 0, b.v * .3, -rnd(20, 90), 2.4) end end
     if dead == 0 and abs(d) < 25 * b.s and not r.rail and r.y > hs(b.x) - 34 * b.s then
       if power[3] > 0 or safe > 0 or auto then table.remove(balls, i) count("r") for _ = 1, 16 do puff(b.x, r.y - 16, 0, r.v + rnd(-90, 220), -rnd(60, 320), 4 + rnd() * 4) end snd(150, 50, 220, .9, .36) else table.remove(balls, i) for _ = 1, 16 do puff(b.x, r.y - 16, 0, rnd(-60, 320), -rnd(60, 320), 4 + rnd() * 4) end crash("ball") break end
     elseif d < -20 and not b.past then b.past = true if r.air then count("h") trick("Clean leap", 30) end end end
@@ -763,6 +817,45 @@ function drawPlanes()
       local q = sin(clock * 5) * 3 line(x - 46 * u, y + 1 * u, x - 84 * u, y + 4 * u, 1.4, dark) for j = 0, 5 do local a, b = x - (84 + j * 24) * u, sin(clock * 6 - j * .8) * 4 * u line(a, y + 4 * u + b, a - 24 * u, y + 4 * u + sin(clock * 6 - (j + 1) * .8) * 4 * u, 21 * u, j % 2 == 0 and PAPER or (j % 4 == 1 and red or blue)) end
       line(x - 44 * u, y - 2 * u, x + 36 * u, y, 15 * u, red) line(x - 48 * u, y - 3 * u, x - 20 * u, y - 1 * u, 9 * u, red) tri(x - 42 * u, y - 4 * u, x - 56 * u, y - 26 * u, x - 30 * u, y - 6 * u, blue) line(x - 16 * u, y - 24 * u, x + 26 * u, y - 24 * u, 5 * u, w) line(x - 18 * u, y + 12 * u, x + 24 * u, y + 12 * u, 5 * u, w) for j = -1, 1, 2 do line(x + (4 + j * 14) * u, y - 24 * u, x + (3 + j * 14) * u, y + 12 * u, 1.8 * u, dark) end circle(x - 6 * u, y - 13 * u, 5.4 * u, tc(0xF2C9A8)) line(x - 10 * u, y - 16 * u, x - 2 * u, y - 17 * u, 5 * u, tc(0x6B4226)) circle(x + 40 * u, y, 6 * u, g2) line(x + 45 * u, y - (20 + q) * u, x + 45 * u, y + (20 + q) * u, 3 * u, dark, .45) ring(x + 8 * u, y + 24 * u, 6 * u, 2.6 * u, dark)
     end end end
+end
+-- One big moment in every place: northern lights, an avalanche, a monsoon, fireworks
+fire, slide, event, evLeg, evAt = {}, nil, nil, -1, 0
+EVENT = { "aurora", "avalanche", "monsoon", "fireworks", "fireworks" } EVENT[3], EVENT[4] = "fireworks", "monsoon"
+EVSAY = { aurora = "Northern lights!", avalanche = "Avalanche! Go!", monsoon = "Monsoon!", fireworks = "Fireworks!" }
+function startEvent(n)
+  event = { n = n, t = n == "avalanche" and 11 or n == "monsoon" and 26 or 30 } say, sayT = EVSAY[n], 1.8 snd(262, 523, 400, 0, .2)
+  if n == "avalanche" then slide = { gap = 420, v = 0 } elseif n == "monsoon" then weather, wamt, wleft = "storm", 0, 26 end
+end
+function events(g, dt)
+  local r = R if auto then return end local m = metres() local leg = floor(m / PLACE_LEN)
+  if leg ~= evLeg then evLeg, evAt = leg, leg * PLACE_LEN + rnd(230, 520) end
+  if not event and evAt > 0 and m > evAt and dead == 0 and not r.air and pmix == 0 then evAt = -1 startEvent(EVENT[pa]) end
+  local e = event if e then e.t = e.t - dt
+    if (e.n == "aurora" or e.n == "fireworks") then if day < .76 then day = min(.76, day + dt * .075) elseif day > .9 and e.t > 3 then day = .9 end if weather ~= "clear" then wleft = min(wleft, 4) end
+      if e.n == "fireworks" and day > .68 and e.t > 2 and #fire < (detail > 1 and 3 or 2) and rnd() < dt * 1.5 then fire[#fire + 1] = { x = rnd(250, 560), y = rnd(70, 190), t = -.7, c = ({ 0xFF6B4A, 0xFFD65A, 0x6FE3FF, 0xB48BFF, 0x7CF29A, 0xFF8AC2 })[rnd(6)], s = rnd() * 6, k = rnd(56, 88) } snd(300, 1500, 620, .15, .1) end end
+    if e.t <= 0 then event = nil end end
+  for i = #fire, 1, -1 do local f = fire[i] local b = f.t f.t = f.t + dt if b < 0 and f.t >= 0 then snd(120, 45, 420, .85, .26) snd(1900, 700, 380, .9, .07) end if f.t > 1.5 then table.remove(fire, i) end end
+  local q = slide if q then                                    -- the snow comes down behind you. Ride!
+    local v = r.air and max(r.vx, 500 * pace) or r.v
+    if dead > 0 then q.gap = q.gap - dt * 420 if q.gap < -900 then slide = nil end
+    elseif event and event.n == "avalanche" then q.gap = max(zen and 130 or 20, min(430, q.gap + ((v / pace - 455) * .3 - (q.gap > 260 and 60 or 14)) * g))
+      if q.gap < 42 and not r.air and not r.rail and safe <= 0 then crash("buried") if dead == 0 then q.gap = 260 end end
+    else if not q.done then q.done = true trick("Outran it!", 150) end q.gap = q.gap + dt * 260 if q.gap > 760 then slide = nil end end
+    q.b = (q.b or 0) - dt if q.b <= 0 then q.b = .16 local n = max(0, 1 - max(0, q.gap) / 430) snd(rnd(48, 82), 34, 260, .95, .1 + n * .24) if dead == 0 then shake = max(shake, n * .22) end end end
+end
+function drawSlide()
+  local q = slide if not q then return end local front = R.x - q.gap local fx = pj(front, hs(front), 0) if fx < -70 then return end
+  local c = { tc(0xFFFFFF), tc(0xE3EDF8), tc(0xC3D5EA) }
+  for i = 15, 0, -1 do local x = front - 20 - i % 8 * 44 - i // 8 * 30 if x > front - 420 then local u, v, k = pj(x, hs(x), i % 3 * 14 - 10) local z = (30 + i % 8 * 7 + sin(clock * 9 + i * 1.7) * 5) * k local y = v - (i // 8 * 46 + 16 + abs(sin(clock * 6 + i)) * 12) * k if u > -z and u - z < 800 then circle(u, y, z, c[3]) circle(u + z * .12, y - z * .14, z * .84, c[1 + i % 2]) end end end
+  for i = 1, 7 do local t = (clock * 2.1 + i * .37) % 1 local x = front + t * 46 local u, v, k = pj(x, hs(x), 0) circle(u, v - (10 + sin(t * pi) * (26 + i * 9)) * k, (8 - t * 5) * k, c[1]) end
+  draw(IM.fog, fx - 250, pj_y(front) - 92, c[1], .8)
+end
+function pj_y(x) local _, y = pj(x, hs(x), 0) return y end
+function nightSky()                                            -- behind the mountains' edge: northern lights and fireworks
+  local e = event if e and e.n == "aurora" and day > .68 and st ~= "menu" then local a = min(1, e.t * .4, (day - .68) * 14) * (weather == "clear" and 1 or 1 - wamt) for i = 0, 1 + detail // 2 do draw(IM.aurora, 60 + i * 215 + sin(clock * .23 + i * 2) * 44, 14 + i % 2 * 26 + sin(clock * .31 + i) * 9, i == 1 and mixc(0x59F0A8, 0xA070FF, .5 + .5 * sin(clock * .4)) or 0x59F0A8, a * (.72 + .28 * sin(clock * .9 + i * 2))) end end
+  for i = 1, #fire do local f = fire[i] if f.t < 0 then local q = 1 + f.t / .7 local y = 330 + (f.y - 330) * ease(q) line(f.x, y + 20, f.x, y, 2.4, 0xFFE9B0, .8) else
+    local q = 1 - (1 - min(1, f.t / 1.1)) ^ 3 local a = min(1, (1.5 - f.t) * 1.5) if f.t < .35 then draw(IM.glow, f.x - 56, f.y - 56, f.c, 1 - f.t * 2.6) end
+    for j = 0, 15 do local b = f.s + j * pi / 8 local z = f.k * q * (j % 2 == 0 and 1 or .62) local u, v = f.x + cos(b) * z, f.y + sin(b) * z + f.t * f.t * 26 line(f.x + cos(b) * z * .72, f.y + sin(b) * z * .72 + f.t * f.t * 17, u, v, 2.6, j % 2 == 0 and f.c or 0xFFF3D0, a) if f.t > .7 and (j + floor(clock * 18)) % 3 == 0 then circle(u, v, 2, 0xFFFFFF, a) end end end end
 end
 CHASE = 10                                                    -- seconds he runs after you
 function traffic(g, dt)
@@ -846,7 +939,7 @@ function bank()
 end
 function world(place)                                    -- a fresh mountain
   H, gi, gy, gs = {}, -90, 0, .25 for i = -90, -90 do H[i] = 0 end
-  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chasers, balls, planes, planeCd, stage, pace, SP = {}, 3000, {}, {}, {}, {}, 5, 0, 1, 1 ramped, signs = false, {} auto_, zen_ = auto, zen
+  chasms, rocks, rails, stamps, kites, boxes, trees = {}, {}, {}, {}, {}, {}, {} beasts, birds, nextBeast, nextBird, shake = {}, {}, 4200, 1500, 0 ricks, nextRick, wreck, chasers, balls, planes, planeCd, stage, pace, SP = {}, 3000, {}, {}, {}, {}, 5, 0, 1, 1 ramped, signs = false, {} fire, slide, event, evLeg, evAt, wet = {}, nil, nil, -1, 0, 0 auto_, zen_ = auto, zen
   last, treeAt, tail, nextBox, nextKite = "", -1400, -90, 3600, 2600
   seg(2000, .27) grow(0) startX = 0 R = newRider(0, hs(0)) R.v = 330
   T, combo, score, flow, boost, power, bits, trail, bn = {}, { n = 0, p = 0 }, 0, 0, 0, { 0, 0, 0 }, {}, {}, 0
@@ -997,7 +1090,7 @@ function play(dt)
   for i = 1, 3 do power[i] = max(0, power[i] - g) end
   if g > 0 then local n = max(1, math.ceil(g * 90)) for _ = 1, n do step(g / n) end end
   for i = 1, #chasms do local c = chasms[i] if r.air and r.x > c.x0 and r.x < c.x1 then r.over = true end end
-  grow(r.x) cloth(r, g) herd(g) traffic(g, dt) rolling(g) airTraffic(g, dt) shake = max(0, shake - dt * (.5 + shake * 1.6))
+  grow(r.x) cloth(r, g) herd(g) traffic(g, dt) rolling(g) airTraffic(g, dt) events(g, dt) shake = max(0, shake - dt * (.5 + shake * 1.6))
   if not auto and not zen then local m = metres() pace = paceAt(m) if dead == 0 and STAGE[stage + 1] and m >= STAGE[stage + 1] then stage = stage + 1 say, sayT = "Stage " .. stage + 1 .. ": faster!", 1.8 snd(392, 784, 260, 0, .24) snd(587, 1174, 380, 0, .18) end else pace = 1 end
   coinPop = max(0, coinPop - dt * 4) burst_ = max(0, burst_ - dt * 2.2)
   -- how the body moves: knees are springs, turns lean into the slope
@@ -1026,7 +1119,7 @@ function play(dt)
     dead = dead + dt
     if auto then if dead > 1.2 then world(S.place) end
     elseif zen then if dead > 1.1 then local x = r.x + 60 for j = 1, #chasms do local c = chasms[j] if x > c.x0 - 400 and x < c.x1 + 60 then x = c.x1 + 60 end end grow(x) local n = newRider(x, hs(x)) n.v = 330 n.vx = 330 R = n dead = 0 safe = 2 end
-    elseif dead > (r.why == "caught" and 3.9 or 1.7) then finishRun() end
+    elseif dead > (r.why == "caught" and 3.9 or r.why == "buried" and 2.4 or 1.7) then finishRun() end
   end
   sky(dt * (.25 + .75 * slow)) sign = max(0, sign - dt) sayT = max(0, sayT - dt)
 end
@@ -1055,7 +1148,7 @@ function weatherOver(dt)
   local vx, vy = -R.v * .55, 130 if weather == "blizzard" then vx, vy = -900, 210 elseif weather ~= "snow" then vx, vy = -R.v * .7, 820 n = floor(n * .8) end
   local k = dt * (1 - .8 * w) local rain = weather == "rain" or weather == "storm"
   for i = 1, n do local f = fall[i] f[1] = (f[1] + vx * f[3] * k) % 800 f[2] = (f[2] + vy * f[3] * k) % 480
-    if rain then line(f[1], f[2], f[1] - vx * .018, f[2] - 15 * f[3], 1.4, 0xDCE8F5, .5) elseif weather == "blizzard" then line(f[1], f[2], f[1] + 17 * f[3], f[2] - 4, 2.2 * f[3], 0xFFFFFF, .75) else circle(f[1], f[2], 2.3 * f[3] * (1 + w), 0xFFFFFF, .85) end end
+    if rain then line(f[1], f[2], f[1] - vx * .018, f[2] - 15 * f[3], 1.4, 0xDCE8F5, .5) if event and event.n == "monsoon" then local u, v = (f[1] + 311) % 800, (f[2] + 190) % 480 line(u, v, u - vx * .026, v - 22 * f[3], 1.8, 0xDCE8F5, .42) end elseif weather == "blizzard" then line(f[1], f[2], f[1] + 17 * f[3], f[2] - 4, 2.2 * f[3], 0xFFFFFF, .75) else circle(f[1], f[2], 2.3 * f[3] * (1 + w), 0xFFFFFF, .85) end end
 end
 function coinAt(x, y, k, i)                                    -- a coin that turns, with light on its edge
   local t = abs(cos(clock * 3.1 + i * .5)) local w, h = max(2.2, 9.5 * k * t), 9.5 * k
@@ -1075,18 +1168,23 @@ end
 function scene(dt)
   glows = 0 local r = R edge(FT, ZF) edge(BT, ZB) backdrop() if signs[1] and st ~= "menu" and cine.w < .1 then drawSigns() end ground()
   local a, b = CX - 400 / ZOOM - 60, CX + 640 / ZOOM + 60 instances(a, b)
-  for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), t.z) if x > -60 and x < 860 and k < 6 then TREE[pmix < .5 and pa or pb](x, y + 2, k * t.s, t.k) end end end
+  if shK > .03 then for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b + 160 then shadow(t.x, t.z, 58 * t.s, 15 * t.s) end end for i = 1, #rocks do local t = rocks[i] if not t.gone and t.x > a and t.x < b then shadow(t.x, 0, 26 * t.s, 24 * t.s) end end
+    for i = 1, #beasts do local t = beasts[i] if t.x > a and t.x < b then shadow(t.x, t.z or 0, 30, 17) end end for i = 1, #ricks do local t = ricks[i] if t.x > a and t.x < b then shadow(t.x, 0, 58, 40) end end for i = 1, #rails do local q = rails[i] if q.kind == "ramp" and q.x1 > a and q.x0 < b then shadow(q.x1, 10, 80, 46) end end end
+  if wet > .1 then puddles(a, b) end
+  for i = 1, #trees do local t = trees[i] if t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), t.z) if x > -60 and x < 860 and k < 6 then local f = TREE[pmix < .5 and pa or pb] if sunK > .2 and detail > 0 then rim(f, x, y, k * t.s, t.k) end f(x, y + 2, k * t.s, t.k) end end end
   for i = 1, #chasms do local c = chasms[i] for s = 0, 2 do local q = c.x0 - 30 - s * 170 local x, y, k = pj(q, hs(q), 40) if x > -40 and x < 840 then line(x, y, x, y - 46 * k, 3 * k, tc(0x2F3440)) local on = (clock * 2.4 + s * .33) % 1 < .5 if on then glow(x, y - 50 * k, 0xFF4B3A, .8) end circle(x, y - 50 * k, 5 * k, on and 0xFF8A70 or tc(0x9C2C22)) end end end      -- red lights warn of a chasm
   for i = 1, #rails do drawRail(rails[i], pmix < .5 and pa or pb) end
   local px, py for i = 1, #trail do local t = trail[i] if t[2] then local x, y, k = pj(t[1], hs(t[1]), t[2]) if px and x > -30 then line(px, py, x, y, 4.5 * k * (.4 + i / #trail * .6), col.face) end px, py = x, y else px = nil end end
-  for i = 1, #rocks do local t = rocks[i] if not t.gone and t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), 0) if x > -40 and x < 840 then ROCK[pmix < .5 and pa or pb](x, y + 2, k * t.s) end end end
+  for i = 1, #rocks do local t = rocks[i] if not t.gone and t.x > a and t.x < b then local x, y, k = pj(t.x, hs(t.x), 0) if x > -40 and x < 840 then local f = ROCK[pmix < .5 and pa or pb] if sunK > .2 and detail > 0 then rim(f, x, y, k * t.s) end f(x, y + 2, k * t.s) end end end
   for i = 1, #stamps do local s = stamps[i] if s[1] > a and s[1] < b then local x, y, k = pj(s[1], s[2] + sin(clock * 3 + s[1] * .02) * 2, 0) if x > -20 and x < 820 and y > -20 and y < 490 then coinAt(x, y, k, (s[1] // 34) | 0) end end end
   for i = 1, #kites do local q = kites[i] local x, y, k = pj(q.x, q.y + sin(clock * 2 + q.p) * 5, 0) if x > -60 and x < 850 then local c = tc(q.c) tri(x - 13 * k, y, x, y - 18 * k, x + 13 * k, y, c) tri(x - 13 * k, y, x, y + 22 * k, x + 13 * k, y, mixc(c, 0xFFFFFF, .25)) local u, v = x, y + 22 * k for j = 1, 4 do local m, n = x - j * 7 * k, y + (22 + j * 5 + sin(clock * 6 + j) * 3) * k line(u, v, m, n, 1.8 * k, c) u, v = m, n end end end
   for i = 1, #boxes do local q = boxes[i] local x, y, k = pj(q.x, q.y + sin(clock * 2) * 4, 0) if x > -60 and x < 850 then local c = GEAR[q.k + 1].c circle(x, y - 24 * k, 17 * k, c) circle(x - 5 * k, y - 29 * k, 6 * k, 0xFFFFFF, .3) for s = -1, 1, 2 do line(x + s * 11 * k, y - 12 * k, x + s * 6 * k, y + 4 * k, 1.4 * k, PAPER) end rrect(x - 9 * k, y + 3 * k, 18 * k, 14 * k, 2 * k, 0xC89A62) rect(x - 1.5 * k, y + 3 * k, 3 * k, 14 * k, c) end end
-  cliffs() local id = pmix < .5 and pa or pb for i = 1, #beasts do drawBeast(beasts[i], id) end drawBalls(id) for i = 1, #ricks do drawRick(ricks[i]) end drawChase() drawBirds()
+  cliffs() local id = pmix < .5 and pa or pb for i = 1, #beasts do drawBeast(beasts[i], id) end drawBalls(id) for i = 1, #ricks do drawRick(ricks[i]) end drawChase() if slide and dead == 0 then drawSlide() end drawBirds()
   drawPlanes()
   -- a soft shadow, the rider, and flying snow
   if not (r.why == "fell" and dead > .9) then
+    if shK > .03 and not chasmAt(r.x) then local h = max(0, hs(r.x) - r.y) shadow(r.x + shX * h, max(ZF + 4, r.z + shZ * h), 62, 22, max(.25, 1 - h / 420)) end
+    if wet > .15 and not r.air and not r.rail and dead == 0 then local x, y, k = pj(r.x, r.y, r.z) for i = 0, 4 do local q = x - 15 * k + i * 7 * k + sin(clock * 9 + i * 2) * 1.5 line(q, y + 7 * k, q, y + (19 + i * 7 % 13) * k, 5 * k, tr(({ 0x1E2B3C, TEAL, 0xE8B93A, 0xD9662B, 0x1E2B3C })[i + 1]), .24 * wet) end end
     if not chasmAt(r.x) then local gy_ = hs(r.x) - rampLift(r.x) local x, y, k = pj(r.x, gy_, r.z) local h = max(0, gy_ - r.y) local s = max(.2, 1 - h / 260) local sl = slope(r.x) line(x - 20 * k * s, y - 20 * k * s * sl, x + 20 * k * s, y + 20 * k * s * sl, 6 * k * s, 0x1B2550, .24 * s) end
     if (power[3] > 0 or boost > 0) and cine.w < .3 and dead == 0 then                -- the boost: fire on the snow behind the board, wind, and a ring where he touched down
       local ice, p = power[3] > 0, min(1, max(boost, power[3])) local x, y = pj(r.x, r.y, 0) glow(x - 24, y - 12, ice and 0x7FE3FF or 0xFFB347, .95 * p, boost > .8)
@@ -1097,9 +1195,9 @@ function scene(dt)
     if (power[2] > 0 or power[1] > 0) and ZOOM < 1.1 then local x, y, k = pj(r.x, r.y - 26, 0) ring(x, y - 12, 62 * k, 2.4 * k, power[1] > 0 and 0x7FB6EE or 0xC9AEEB, .7) end
     if ZOOM > .87 and dead == 0 and not r.fly then drawClose(r) else drawRider(r) end
   end
-  drawBrawl()
+  drawBrawl() if dead > 0 or not slide then drawSlide() end
   for i = 1, bn do local q = bits[i] local x, y, k = pj(q[1], q[2], q[3]) if x > -10 and x < 810 and y < 480 then circle(x, y, q[7] * k * (.4 + q[6] * .6), q[8] and q[8] or col.top, q[6]) end end
-  weatherOver(dt)
+  wisps(3) nearBy() weatherOver(dt)
 end
 function follow(dt)                                            -- where the camera wants to be
   local r, w = R, ease(cine.w)
@@ -1229,7 +1327,7 @@ function SCREENS.photo(dt)
 end
 function SCREENS.over(dt)
   over.t = over.t + dt still(.5) local e = ease(over.t * 2.2) local y = 34 + (1 - e) * 60 local p = PLACES[over.place]
-  rrect(60, y, 680, 412, 18, PAPER) stripe(80, y, 640, 6, true) kinetic("Game over", 96, y + 20, 48, RED, over.t - .1, nil, "drop", "left") text((({ rock = "You hit an obstacle in ", fell = "You fell into a chasm in ", ball = "Something rolled over you in ", caught = "The rickshaw pullers got you in ", slip = "You landed badly in ", head = "You landed on your head in ", animal = "The animals knocked you over in " })[over.why] or "Greetings from ") .. p.name:gsub("^The", "the"), 96, y + 76, 20, NAVY) rect(96, y + 120, 608, 2, 0xE3D8C4)
+  rrect(60, y, 680, 412, 18, PAPER) stripe(80, y, 640, 6, true) kinetic("Game over", 96, y + 20, 48, RED, over.t - .1, nil, "drop", "left") text((({ rock = "You hit an obstacle in ", fell = "You fell into a chasm in ", buried = "An avalanche buried you in ", ball = "Something rolled over you in ", caught = "The rickshaw pullers got you in ", slip = "You landed badly in ", head = "You landed on your head in ", animal = "The animals knocked you over in " })[over.why] or "Greetings from ") .. p.name:gsub("^The", "the"), 96, y + 76, 20, NAVY) rect(96, y + 120, 608, 2, 0xE3D8C4)
   local q = floor(over.m * ease(over.t * .9)) local z = over.t < .5 and 0 or spring((over.t - .5) * 3.4) if z > 0 then ring(628, y + 62, 48 + (1 - min(1, z)) * 60, 3, RED, .8 * min(1, z)) ring(628, y + 62, 41 + (1 - min(1, z)) * 60, 1.5, RED, .8 * min(1, z)) end if newBest and over.t < 5 then for i = 1, 22 do local a = i * 71 % 640 + 80 + sin(clock * 2 + i) * 9 rect(a, (over.t * (90 + i * 13 % 80) + i * 37) % 500 - 20, 7, 7 * abs(cos(clock * 4 + i)) + 2, BOW[i % 5 + 1]) end end mid(q, 628, y + 54, 28, RED) mid("metres", 628, y + 77, 15, RED)
   text(newBest and "New best ride!" or "Best " .. S.best .. " m", 96, y + 130, 20, newBest and RED or GREY) text("Score " .. floor(over.score * ease(over.t * .8)), 330, y + 130, 20, NAVY) coinAt(546, y + 142, 1, 0) text("+" .. floor(over.stamps * ease(over.t * .8)), 562, y + 130, 20, NAVY)
   if #over.goals > 0 then goalRows(96, y + 172, 608, over.goals) end
@@ -1287,7 +1385,7 @@ function Back()                                                -- one step back.
 end
 
 -- 16. START AND EVERY PICTURE ---------------------------------------
-function Start() if sound and playsound then RECORD = sound("voice.mp3") end IM = {} for _, n in ipairs { "ride", "spin", "fall", "glow", "spark" } do IM[n] = image(n .. ".png") end recall() S.rider = 1 readGoals() ridges() day = .52 light() world(S.place) auto = true day = .5 end
+function Start() if sound and playsound then RECORD = sound("voice.mp3") end IM = {} for _, n in ipairs { "ride", "spin", "fall", "glow", "spark", "fog", "aurora", "near" } do IM[n] = image(n .. ".png") end recall() S.rider = 1 readGoals() ridges() day = .52 light() lightMesh(MA, 0, 9999) lightMesh(MR, 0, 9999) world(S.place) auto = true day = .5 end
 tick = 0
 even = .0166
 function Frame(dt)

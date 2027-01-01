@@ -17,7 +17,8 @@ A one-button ride with real slope physics. Jump high, turn backflips, land clean
 - The further you ride, the faster and harder it gets.
 - In Chittagong, jump over the rickshaws. Every one you smash sends a puller after you for ten seconds. If they catch you, it is game over.
 - Jump high to meet a plane or a jet.
+- Every place has a big moment: northern lights, an avalanche to outrun, fireworks or a monsoon.
 - Pause for Photo mode. Zen ride, without game over, is in Options.
 
-**Version:** 1.7
+**Version:** 1.8
 **Kind:** game
