@@ -1,0 +1,13 @@
+id=lamplighter
+name=Lamplighter
+line=Relight the dying stars from the inside
+version=1.0
+kind=game
+api=1
+maker=Showaib bin Nasir
+by=showaibbinnasir
+c1=B06BE0
+c2=4E2A8C
+kit=yes
+date=2027-01-02
+about=Run through the hollow heart of a dying star. Tap left or right to hop, and the whole tunnel turns with you. Glowing tiles feed the star until it bursts back to life. Twelve stars with cracked tiles, gates and sliding paths, and no two runs are the same.
