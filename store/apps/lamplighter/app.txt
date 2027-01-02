@@ -1,7 +1,7 @@
 id=lamplighter
 name=Lamplighter
 line=Relight the dying stars from the inside
-version=1.0
+version=1.1
 kind=game
 api=1
 maker=Showaib bin Nasir
